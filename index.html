@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>사진 속 파일 은닉 도구</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d14;--card:#11141c;--raised:#1a1e28;--line:rgba(238,240,245,.08);--line2:rgba(238,240,245,.16);--t1:#eef0f5;--t2:#a3a9b8;--t3:#8a92a6;--accent:#6fcfb8;--warn:#e0b878;--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t1);font:15px/22px system-ui,-apple-system,"Segoe UI","Noto Sans KR",sans-serif}
+.wrap{max-width:800px;margin:32px auto;padding:0 24px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;margin:16px 0}
+h1{font-size:28px;line-height:36px;font-weight:500;margin:0 0 12px}
+h2{font-size:18px;line-height:24px;font-weight:500;margin:0 0 16px}
+.muted{display:block;color:var(--t2);font-size:14px;line-height:20px}
+label.muted{margin:12px 0 8px}
+.option .muted{display:block}
+.drop{display:block;width:100%;border:1px dashed var(--line2);border-radius:12px;padding:16px;margin:0 0 16px;background:var(--bg);color:var(--t2);font:inherit;font-size:14px;transition:border-color .16s var(--ease)}
+.drop:hover{border-color:var(--t3)}
+.drop::file-selector-button{background:var(--raised);color:var(--t1);border:1px solid var(--line);border-radius:8px;padding:6px 12px;margin-right:12px;font:inherit;cursor:pointer}
+input[type=password]{display:block;width:100%;height:44px;padding:0 12px;background:var(--bg);border:1px solid var(--line2);border-radius:8px;color:var(--t1);margin:0 0 12px;font:inherit}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{height:44px;background:var(--t1);color:#0b0d14;border:0;border-radius:8px;padding:0 20px;font:inherit;font-weight:500;margin:16px 8px 0 0;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.4);transition:opacity .16s var(--ease),transform .16s var(--ease)}
+button:active:not(:disabled){transform:scale(.98)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.status{white-space:pre-wrap;color:var(--accent);margin-top:16px;line-height:22px;font-size:14px}
+.status:empty{display:none}
+.option{display:flex;gap:12px;align-items:flex-start;padding:16px;background:var(--bg);border:1px solid var(--line);border-radius:12px;margin:12px 0;cursor:pointer}
+.option input{width:16px;height:16px;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.option b{display:block;font-weight:500;margin-bottom:4px}
+.hidden{display:none!important}
+.tag{display:inline-block;border:1px solid var(--line2);color:var(--t2);padding:2px 8px;border-radius:4px;font:12px/16px ui-monospace,SFMono-Regular,Menlo,monospace;margin:8px 8px 0 0}
+.warn{color:var(--warn)}
+.small{font-size:12px;line-height:16px;color:var(--t3)}
+p.small{margin:16px 0 0}
+.card p.muted{margin:0 0 12px}
+#capacity,#detected{margin:0 0 16px;font-variant-numeric:tabular-nums}
+
+.modes{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.tabs{display:flex;gap:8px;margin:0 0 8px}
+.mode,.tab{height:36px;margin:0;padding:0 16px;background:var(--card);color:var(--t2);border:1px solid var(--line);box-shadow:none;border-radius:8px}
+.mode.active,.tab.active{background:var(--raised);color:var(--t1);border-color:var(--line2)}
+button.secondary{background:var(--raised);color:var(--t1);border:1px solid var(--line);box-shadow:none}
+.filelist{margin:12px 0 0;padding:0;list-style:none}
+.filelist li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;margin-top:8px;font-size:13px;line-height:20px}
+.filelist span{overflow-wrap:anywhere}.filelist em{font-style:normal;color:var(--t3);white-space:nowrap;font-variant-numeric:tabular-nums;margin-left:auto}
+.notice{font-size:13px;line-height:20px;color:var(--t2);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin-top:16px}
+.notice.warn{color:var(--warn)}
+.status.bad{color:#f08a8f}
+.preview{max-width:100%;max-height:224px;display:block;margin:0 0 16px;border-radius:8px;background:var(--bg)}
+.actions{display:flex;flex-wrap:wrap;gap:8px}.actions button{margin-right:0}
+@media(max-width:600px){.wrap{margin:16px auto;padding:0 16px 32px}.card{padding:20px}h1{font-size:24px;line-height:32px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body><main class="wrap">
+<h1>사진 속 파일 은닉 도구</h1>
+<p class="muted" style="margin:0 0 16px">모드를 고르세요. 1.0은 용량 제한 없이 사진 뒤에 ZIP을 붙이고, 2.0은 픽셀 안에 숨기며 암호화를 지원합니다. 모든 처리는 브라우저 안에서 수행됩니다.</p>
+
+<div class="modes" role="tablist"><button class="mode active" id="mode1Btn" type="button">1.0 간편 (ZIP 붙이기)</button><button class="mode" id="mode2Btn" type="button">2.0 픽셀 은닉</button></div>
+<div id="mode1">
+<section class="card">
+<div class="tabs" role="tablist"><button class="tab active" id="v1_makeTab" type="button">파일 숨기기</button><button class="tab" id="v1_extractTab" type="button">숨긴 파일 꺼내기</button></div>
+<div id="v1_makePanel">
+<p class="muted" style="margin:0 0 12px">사진 뒤에 ZIP 데이터를 그대로 이어 붙입니다. 용량 제한이 없고 사진은 정상으로 열립니다. 암호화는 하지 않습니다.</p>
+<label class="muted" for="v1_imageInput">사진 (PNG / JPG / WEBP)</label>
+<input class="drop" id="v1_imageInput" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
+<div id="v1_imageInfo" class="muted" style="margin:0 0 16px">선택된 사진 없음</div>
+<img id="v1_preview" class="preview hidden" alt="선택한 사진 미리보기">
+<label class="muted" for="v1_payloadInput">숨길 파일 (여러 번 추가할 수 있고, 목록에서 개별로 뺄 수 있음)</label>
+<input class="drop" id="v1_payloadInput" type="file" multiple>
+<ul id="v1_payloadList" class="filelist"></ul>
+<div class="notice warn">이 방식은 암호화가 아닙니다. 사진을 ZIP으로 열면 숨긴 파일이 보입니다. 민감한 자료는 비밀번호를 건 ZIP으로 먼저 압축해서 넣으세요.</div>
+<div class="actions"><button id="v1_createBtn" type="button" disabled>사진에 파일 숨기기</button><button class="secondary hidden" id="v1_zipBtn" type="button">ZIP 사본 저장</button><button class="secondary" id="v1_resetMake" type="button">초기화</button></div>
+<div id="v1_makeStatus" class="status" aria-live="polite">사진과 숨길 파일을 선택하세요.</div>
+</div>
+<div id="v1_extractPanel" class="hidden">
+<label class="muted" for="v1_combinedInput">숨긴 파일이 들어 있는 사진 또는 ZIP 사본</label>
+<input class="drop" id="v1_combinedInput" type="file" accept="image/*,.zip,.jpg,.jpeg,.png,.webp">
+<div id="v1_combinedInfo" class="muted" style="margin:0">선택된 파일 없음</div>
+<div class="actions"><button id="v1_extractBtn" type="button" disabled>숨긴 파일 추출하기</button></div>
+<div id="v1_extractStatus" class="status" aria-live="polite">결합 파일을 선택하세요.</div>
+<ul id="v1_extractedList" class="filelist"></ul>
+<div class="notice">이 도구에서 만든 비압축 ZIP을 지원합니다. 다른 프로그램에서 만든 ZIP은 압축 방식에 따라 열리지 않을 수 있습니다.</div>
+</div>
+</section>
+<section class="card">
+<h2>작동 방식</h2>
+<p class="muted">사진과 파일을 고르고 숨기기를 누르면 사진 파일과 ZIP 사본이 내려받아집니다. 사진 파일은 이미지 뷰어로 열고, 숨긴 파일은 ZIP 사본을 압축 해제하거나 이 화면의 추출 기능으로 꺼냅니다. 확장자만 바꾸는 것으로는 부족하고 파일 안에 실제 ZIP 구조가 붙어 있어야 합니다. WEBP는 앱에 따라 뒤에 붙은 데이터를 거부할 수 있습니다.</p>
+</section>
+</div>
+<div id="mode2" class="hidden">
+<section class="card">
+<h2>1. 파일 숨기기</h2>
+<label class="muted" for="cover">기본 사진 (PNG / JPG / WEBP)</label>
+<input class="drop" id="cover" type="file" accept="image/png,image/jpeg,image/webp">
+<label class="muted" for="secret">숨길 파일 (여러 번 추가할 수 있고, 목록에서 개별로 뺄 수 있음)</label>
+<input class="drop" id="secret" type="file" multiple>
+<ul id="secretList" class="filelist"></ul>
+<div id="capacity" class="muted">사진을 선택하면 저장 가능한 대략적인 용량이 표시됩니다.</div>
+
+<label class="option"><input type="checkbox" id="advanced">
+<span><b>고급 은닉 — 픽셀 위치 무작위 분산</b><span class="muted">파일 비트를 순차적으로 저장하지 않고, 이미지 전체에 걸쳐 의사난수 순서로 분산합니다. 위치 복원용 시드도 내부 설정에 저장됩니다.</span></span></label>
+<label class="option"><input type="checkbox" id="encrypt">
+<span><b>AES-256-GCM 암호화</b><span class="muted">숨길 파일 묶음 전체를 비밀번호 기반으로 암호화합니다. 비밀번호가 없으면 복원할 수 없습니다.</span></span></label>
+<div id="hidePasswordWrap" class="hidden">
+<label class="muted" for="hidePassword">암호화 비밀번호</label><input id="hidePassword" type="password" autocomplete="new-password" placeholder="강력한 비밀번호 입력">
+<label class="muted" for="hidePassword2">비밀번호 확인</label><input id="hidePassword2" type="password" autocomplete="new-password" placeholder="비밀번호 다시 입력">
+</div>
+<button id="hide" disabled>파일 숨기고 PNG 저장</button><div id="hideStatus" class="status"></div>
+</section>
+
+<section class="card">
+<h2>2. 숨긴 파일 추출</h2>
+<label class="muted" for="stego">은닉된 PNG 이미지 선택</label><input class="drop" id="stego" type="file" accept="image/png">
+<div id="detected" class="muted">이미지를 선택하면 내부 설정을 자동으로 판별합니다.</div>
+<div id="extractPasswordWrap" class="hidden"><label class="muted" for="extractPassword">암호화 비밀번호</label><input id="extractPassword" type="password" autocomplete="current-password" placeholder="저장할 때 사용한 비밀번호"></div>
+<button id="extract" disabled>설정 자동 인식 후 추출</button><div id="extractStatus" class="status"></div>
+</section>
+
+<section class="card">
+<h2>작동 방식과 주의사항</h2>
+<p class="muted">이미지의 RGB 픽셀 최하위 비트(LSB)에 데이터가 들어갑니다. 작은 위치 안내 정보는 정해진 시작 영역에서 읽고, 실제 옵션 설명과 복원 정보는 그 안내값을 이용해 무작위 위치에서 읽습니다. 따라서 추출 도구는 고급 은닉 여부를 자동으로 알아냅니다.</p>
+<p class="muted">고급 은닉은 위치를 섞는 기능이지 암호화가 아닙니다. 데이터 존재 자체를 완벽하게 감추거나 전문 분석을 막는 보안 기능은 아닙니다. 기밀 파일에는 AES 암호화를 함께 사용하세요.</p>
+<p class="muted warn">출력은 PNG입니다. JPG/WEBP를 넣어도 PNG로 변환됩니다. 투명 이미지는 흰색 배경에 합성됩니다. 편집·리사이즈·재압축·SNS 업로드는 숨긴 데이터를 손상시킬 수 있습니다. 출력 PNG를 원본 그대로 보관하세요.</p>
+<p class="small">오프라인 처리 · 외부 업로드 없음 · AES-GCM은 Web Crypto API 사용 · 비밀번호 분실 시 복구 불가</p>
+</section>
+</div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), enc=new TextEncoder(), dec=new TextDecoder();
+const LOC_MAGIC=enc.encode('PHIDLOC2'), HDR_MAGIC=enc.encode('PHIDHDR2');
+const LOC_BYTES=24, HDR_BYTES=64, RESERVED=4096, HEADER_REGION=RESERVED-LOC_BYTES*8, ITERATIONS=310000;
+let coverImg=null;
+const HAS_SUBTLE=!!(window.crypto&&crypto.subtle),NO_SUBTLE_MSG='AES 암호화는 보안 연결(https://)에서만 쓸 수 있습니다. 주소가 http://로 열려 있으면 암호화를 끄고 사용하거나, https 주소나 로컬 파일로 여세요.';
+
+
+function rand(n){const a=new Uint8Array(n);crypto.getRandomValues(a);return a}
+function eq(a,b){if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true}
+function loadImage(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);res(im)};im.onerror=()=>{URL.revokeObjectURL(u);rej(Error('이미지를 읽을 수 없습니다.'))};im.src=u})}
+function randomKeys(seed){const dv=new DataView(seed.buffer,seed.byteOffset,seed.byteLength);return [dv.getUint32(0),dv.getUint32(4),dv.getUint32(8),dv.getUint32(12)]}
+function makePermuter(n,seed){
+ if(!Number.isSafeInteger(n)||n<1||n>4294967295)throw Error('이미지 데이터 용량이 지원 범위를 벗어났습니다.');
+ let bits=Math.max(2,Math.ceil(Math.log2(n)));if(bits%2)bits++;if(bits>32)throw Error('이미지가 너무 큽니다.');
+ const half=bits/2,mask=half===16?65535:(2**half-1),keys=randomKeys(seed);
+ function p32(x){let L=Math.floor(x/2**half)&mask,R=x&mask;for(let r=0;r<4;r++){let z=(R^keys[r])>>>0;z=Math.imul(z^(z>>>16),0x45d9f3b);z=Math.imul(z^(z>>>16),0x45d9f3b);z^=z>>>16;const F=z&mask;const t=L;L=R;R=(t^F)&mask;}return (L*2**half+R)>>>0}
+ return i=>{let x=i>>>0;do{x=p32(x)}while(x>=n);return x}
+}
+function putBit(data,slot,bit){const p=(Math.floor(slot/3))*4+(slot%3);data[p]=(data[p]&254)|bit}
+function readBit(data,slot){const p=(Math.floor(slot/3))*4+(slot%3);return data[p]&1}
+function writeBytes(data,slots,bytes){let k=0;for(const b of bytes)for(let j=7;j>=0;j--)putBit(data,slots(k++),(b>>>j)&1)}
+function readBytes(data,slots,len){const out=new Uint8Array(len);let k=0;for(let i=0;i<len;i++){let b=0;for(let j=0;j<8;j++)b=(b<<1)|readBit(data,slots(k++));out[i]=b}return out}
+function seqSlots(start){return i=>start+i}
+function makePayload(files){return Promise.all([...files].map(async f=>({name:f.name,bytes:new Uint8Array(await f.arrayBuffer())}))).then(items=>{
+ if(items.length>65535)throw Error('파일이 너무 많습니다.');
+ let size=2;for(const x of items){x.nameBytes=enc.encode(x.name);if(x.nameBytes.length>65535||x.bytes.length>4294967295)throw Error('파일명 또는 파일 크기가 너무 큽니다.');size+=6+x.nameBytes.length+x.bytes.length}
+ if(size>4294967295)throw Error('전체 파일 묶음이 너무 큽니다.');
+ const b=new Uint8Array(size),v=new DataView(b.buffer);let o=0;v.setUint16(o,items.length);o+=2;
+ for(const x of items){v.setUint16(o,x.nameBytes.length);o+=2;v.setUint32(o,x.bytes.length);o+=4;b.set(x.nameBytes,o);o+=x.nameBytes.length;b.set(x.bytes,o);o+=x.bytes.length}return b
+})}
+async function deriveKey(password,salt,usage){const km=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:ITERATIONS,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,[usage])}
+async function encryptPayload(payload,password,salt,iv){const key=await deriveKey(password,salt,'encrypt');return new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128},key,payload))}
+async function decryptPayload(payload,password,salt,iv,iterations){const km=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv,tagLength:128},key,payload))}
+function makeHeader(flags,payloadLen,dataSeed,salt,iv,iterations){const b=new Uint8Array(HDR_BYTES),v=new DataView(b.buffer);b.set(HDR_MAGIC,0);b[8]=flags;v.setUint32(12,payloadLen);b.set(dataSeed,16);b.set(salt,32);b.set(iv,48);v.setUint32(60,iterations);return b}
+function parseHeader(b){if(!eq(b.slice(0,8),HDR_MAGIC))throw Error('은닉 설정 정보를 찾을 수 없습니다.');const v=new DataView(b.buffer,b.byteOffset,b.byteLength),flags=b[8];if(flags&~3)throw Error('지원하지 않는 설정 버전입니다.');const len=v.getUint32(12),iterations=v.getUint32(60);if(!len)throw Error('저장된 데이터 크기가 올바르지 않습니다.');if((flags&2)&&(iterations<100000||iterations>1000000))throw Error('암호화 설정 값이 올바르지 않습니다.');return{advanced:!!(flags&1),encrypted:!!(flags&2),len,seed:b.slice(16,32),salt:b.slice(32,48),iv:b.slice(48,60),iterations}}
+function encodeLocator(headerSeed){const b=new Uint8Array(LOC_BYTES);b.set(LOC_MAGIC);b.set(headerSeed,8);return b}
+function decodeLocator(data){const b=readBytes(data,seqSlots(0),LOC_BYTES);if(!eq(b.slice(0,8),LOC_MAGIC))throw Error('이 도구로 만든 은닉 PNG가 아니거나 데이터가 손상되었습니다.');return b.slice(8,24)}
+function paintImage(img){const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);return{x,c,data:x.getImageData(0,0,c.width,c.height)}}
+let secretFiles=[],capBytes=0;
+const keyOf=f=>f.name+'|'+f.size+'|'+f.lastModified;
+const mib=n=>n<1024?n+' B':n>=1048576?(n/1048576).toFixed(2)+' MiB':(n/1024).toFixed(1)+' KiB';
+function estimateSize(){let n=2;for(const f of secretFiles)n+=6+enc.encode(f.name).length+f.size;if($('encrypt').checked)n+=16;return n}
+function updateCapacity(){const el=$('capacity');if(!coverImg){el.textContent='사진을 선택하면 저장 가능한 대략적인 용량이 표시됩니다.';$('hide').disabled=true;return}
+ const used=estimateSize(),pct=capBytes?used/capBytes*100:0,over=used>capBytes;
+ el.textContent=`이미지 ${coverImg.naturalWidth}×${coverImg.naturalHeight} · 사용 ${mib(used)} / 최대 ${mib(capBytes)} (${pct.toFixed(1)}%)`+(over?'\n용량을 초과했습니다. 파일을 빼거나 더 큰 사진을 사용하세요.':'');
+ el.style.color=over?'#f08a8f':'';el.style.whiteSpace='pre-wrap';$('hide').disabled=!(secretFiles.length&&!over)}
+function renderSecret(){const list=$('secretList');list.replaceChildren();secretFiles.forEach((f,i)=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('em'),x=document.createElement('button');a.textContent=f.name;b.textContent=mib(f.size);x.type='button';x.textContent='빼기';x.className='secondary';x.style.cssText='height:32px;margin:0;padding:0 12px;font-size:13px';x.addEventListener('click',()=>{secretFiles.splice(i,1);renderSecret()});li.append(a,b,x);list.append(li)});updateCapacity()}
+$('cover').addEventListener('change',async e=>{try{coverImg=await loadImage(e.target.files[0]);const {c}=paintImage(coverImg);capBytes=Math.max(0,Math.floor((c.width*c.height*3-RESERVED)/8));updateCapacity()}catch(err){coverImg=null;$('capacity').textContent=err.message}});
+$('secret').addEventListener('change',()=>{const have=new Set(secretFiles.map(keyOf));for(const f of Array.from($('secret').files)){if(!have.has(keyOf(f))){secretFiles.push(f);have.add(keyOf(f))}}$('secret').value='';renderSecret()});
+if(!HAS_SUBTLE){$('encrypt').disabled=true;$('encrypt').closest('label').querySelector('.muted').textContent='이 주소(http)에서는 사용할 수 없습니다. https 주소나 로컬 파일로 열면 켤 수 있습니다.'}
+$('encrypt').addEventListener('change',()=>{$('hidePasswordWrap').classList.toggle('hidden',!$('encrypt').checked);updateCapacity()});
+$('hide').onclick=async()=>{
+ const btn=$('hide');btn.disabled=true;
+ try{
+  if(!coverImg||!secretFiles.length)throw Error('사진과 숨길 파일을 선택하세요.');
+  $('hideStatus').textContent='파일 묶음 생성 중...';
+  let payload=await makePayload(secretFiles);
+  const advanced=$('advanced').checked, encrypted=$('encrypt').checked;
+  if(encrypted&&!HAS_SUBTLE)throw Error(NO_SUBTLE_MSG);
+  let salt=new Uint8Array(16),iv=new Uint8Array(12),iterations=0;
+  if(encrypted){const pw=$('hidePassword').value;if(pw.length<8)throw Error('비밀번호는 8자 이상으로 설정하세요.');if(pw!==$('hidePassword2').value)throw Error('비밀번호 확인이 일치하지 않습니다.');salt=rand(16);iv=rand(12);iterations=ITERATIONS;$('hideStatus').textContent='AES-256-GCM 암호화 중...';payload=await encryptPayload(payload,pw,salt,iv);}
+  const seed=rand(16),headerSeed=rand(16),flags=(advanced?1:0)|(encrypted?2:0);
+  const header=makeHeader(flags,payload.length,seed,salt,iv,iterations);
+  const {x,c,data}=paintImage(coverImg),d=data.data,total=c.width*c.height*3;
+  if(total<=RESERVED)throw Error('이미지 해상도가 너무 작습니다.');
+  const payloadBits=payload.length*8,available=total-RESERVED;
+  if(payloadBits>available)throw Error('사진 용량이 부족합니다. 더 큰 해상도의 사진을 사용하세요.');
+  const headerMap=makePermuter(HEADER_REGION,headerSeed);
+  writeBytes(d,seqSlots(0),encodeLocator(headerSeed));
+  writeBytes(d,i=>LOC_BYTES*8+headerMap(i),header);
+  const dataMap=advanced?makePermuter(available,seed):null;
+  writeBytes(d,advanced?i=>RESERVED+dataMap(i):seqSlots(RESERVED),payload);
+  x.putImageData(data,0,0);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)throw Error('PNG 저장용 데이터를 만들지 못했습니다.');
+  const outName=(($('cover').files[0]||{}).name||'photo').replace(/\.[^.]+$/,'')+'.png';download(blob,outName);
+  $('hideStatus').textContent=`완료! ${secretFiles.length}개 파일을 숨겼습니다.\n설정: 고급 은닉 ${advanced?'ON':'OFF'} · AES-256-GCM ${encrypted?'ON':'OFF'}\n데이터 크기: ${(payload.length/1024).toFixed(1)} KB\n출력: ${outName}\n추출 시 옵션은 자동 인식됩니다.`;
+ }catch(err){$('hideStatus').textContent='오류: '+(err.message||String(err))}
+ finally{updateCapacity()}
+};
+let detectedHeader=null;
+$('stego').addEventListener('change',async()=>{
+ detectedHeader=null;$('extract').disabled=true;$('extractPasswordWrap').classList.add('hidden');$('detected').textContent='내부 설정 확인 중...';
+ try{const f=$('stego').files[0];if(!f)throw Error('PNG를 선택하세요.');const img=await loadImage(f),{c,data}=paintImage(img),d=data.data,total=c.width*c.height*3;if(total<=RESERVED)throw Error('이미지 해상도가 너무 작습니다.');
+ const headerSeed=decodeLocator(d),headerMap=makePermuter(HEADER_REGION,headerSeed),hb=readBytes(d,i=>LOC_BYTES*8+headerMap(i),HDR_BYTES);
+ const h=parseHeader(hb);if(h.len*8>total-RESERVED)throw Error('저장된 데이터 크기가 이미지 범위를 벗어납니다.');
+ if(h.advanced)makePermuter(total-RESERVED,h.seed);
+ detectedHeader={h,img};$('extract').disabled=false;
+ const labels=[`고급 은닉 ${h.advanced?'ON':'OFF'}`,`AES-256-GCM ${h.encrypted?'ON':'OFF'}`];
+ $('detected').innerHTML='자동 인식 완료<br>'+labels.map(s=>`<span class="tag">${s}</span>`).join('')+`<br><span class="small">저장 데이터 ${(h.len/1024).toFixed(1)} KB · 버전 2</span>`;
+ if(h.encrypted)$('extractPasswordWrap').classList.remove('hidden');
+ }catch(err){$('detected').textContent='인식 실패: '+(err.message||String(err))}
+});
+function unpackPayload(b){if(b.length<2)throw Error('파일 묶음이 손상되었습니다.');const v=new DataView(b.buffer,b.byteOffset,b.byteLength);let o=0;const count=v.getUint16(o);o+=2;if(count>2000)throw Error('파일 개수가 올바르지 않습니다.');const out=[];for(let i=0;i<count;i++){if(o+6>b.length)throw Error('파일 목록이 손상되었습니다.');const nl=v.getUint16(o);o+=2;const sz=v.getUint32(o);o+=4;if(o+nl+sz>b.length)throw Error('파일 데이터가 손상되었습니다.');const name=dec.decode(b.slice(o,o+nl));o+=nl;const content=b.slice(o,o+sz);o+=sz;out.push({name,content})}if(o!==b.length)throw Error('파일 묶음에 예상하지 못한 데이터가 있습니다.');return out}
+$('extract').onclick=async()=>{
+ const btn=$('extract');btn.disabled=true;
+ try{
+  if(!detectedHeader)throw Error('먼저 은닉 PNG를 선택하세요.');
+  const {h,img}=detectedHeader,{c,data}=paintImage(img),d=data.data,total=c.width*c.height*3;
+  const dataMap=h.advanced?makePermuter(total-RESERVED,h.seed):null;
+  let payload=readBytes(d,h.advanced?i=>RESERVED+dataMap(i):seqSlots(RESERVED),h.len);
+  if(h.encrypted){if(!HAS_SUBTLE)throw Error(NO_SUBTLE_MSG);const pw=$('extractPassword').value;if(!pw)throw Error('암호화 비밀번호를 입력하세요.');try{payload=await decryptPayload(payload,pw,h.salt,h.iv,h.iterations)}catch{throw Error('비밀번호가 틀렸거나 데이터가 손상되었습니다.')}}
+  const files=unpackPayload(payload);for(const f of files)download(new Blob([f.content]),f.name);
+  $('extractStatus').textContent=`추출 완료: ${files.length}개 파일\n`+files.map(f=>f.name).join('\n');
+ }catch(err){$('extractStatus').textContent='오류: '+(err.message||String(err))}
+ finally{btn.disabled=!detectedHeader}
+};
+function download(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+</script><script>
+(()=>{const g=id=>document.getElementById(id),pick=n=>{g('mode1').classList.toggle('hidden',n!==1);g('mode2').classList.toggle('hidden',n!==2);g('mode1Btn').classList.toggle('active',n===1);g('mode2Btn').classList.toggle('active',n===2)};g('mode1Btn').onclick=()=>pick(1);g('mode2Btn').onclick=()=>pick(2)})();
+</script>
+<script>
+(()=>{
+  const $=id=>document.getElementById('v1_'+id);
+  const imageInput=$('imageInput'), payloadInput=$('payloadInput'), combinedInput=$('combinedInput');
+  let lastZip=null,selectedImage=null, payloadFiles=[], combinedFile=null, previewUrl=null;
+  const enc=new TextEncoder(), dec=new TextDecoder();
+  const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}return t;})();
+  function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0;}
+  function put16(v,o,n){v.setUint16(o,n,true)} function put32(v,o,n){v.setUint32(o,n>>>0,true)}
+  function dosDate(d=new Date()){let year=Math.max(1980,d.getFullYear());return {time:(d.getHours()<<11)|(d.getMinutes()<<5)|(Math.floor(d.getSeconds()/2)),date:((year-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate()};}
+  function concat(parts){let n=0;for(const p of parts)n+=p.length;const o=new Uint8Array(n);let k=0;for(const p of parts){o.set(p,k);k+=p.length}return o}
+  function stripProvenance(u8){
+    const removed=[],dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),asc=(p,n)=>String.fromCharCode(...u8.subarray(p,p+n));
+    if(u8.length>8&&u8[0]===0x89&&asc(1,3)==='PNG'){
+      const parts=[u8.subarray(0,8)];let p=8;
+      while(p+12<=u8.length){const len=dv.getUint32(p),type=asc(p+4,4),end=p+12+len;if(end>u8.length)break;
+        let drop=false;if(type==='caBX'){drop=true;removed.push('C2PA')}else if(type==='iTXt'&&asc(p+8,Math.min(len,17))==='XML:com.adobe.xmp'){drop=true;removed.push('XMP')}
+        if(!drop)parts.push(u8.subarray(p,end));p=end;if(type==='IEND')break}
+      parts.push(u8.subarray(p));return removed.length?{bytes:concat(parts),removed}:{bytes:u8,removed};
+    }
+    if(u8.length>4&&u8[0]===0xff&&u8[1]===0xd8){
+      const parts=[u8.subarray(0,2)];let p=2;
+      while(p+4<=u8.length&&u8[p]===0xff){const m=u8[p+1];if(m===0xff){parts.push(u8.subarray(p,p+1));p++;continue}
+        if(m===0xda||m===0xd9)break;if(m===0x01||(m>=0xd0&&m<=0xd7)){parts.push(u8.subarray(p,p+2));p+=2;continue}
+        const len=(u8[p+2]<<8)|u8[p+3],end=p+2+len;if(len<2||end>u8.length)break;
+        let drop=false;if(m===0xeb&&asc(p+4,2)==='JP'){drop=true;removed.push('C2PA')}else if(m===0xe1&&asc(p+4,Math.min(len-2,21))==='http://ns.adobe.com/x'){drop=true;removed.push('XMP')}
+        if(!drop)parts.push(u8.subarray(p,end));p=end}
+      parts.push(u8.subarray(p));return removed.length?{bytes:concat(parts),removed}:{bytes:u8,removed};
+    }
+    if(u8.length>12&&asc(0,4)==='RIFF'&&asc(8,4)==='WEBP'){
+      const parts=[u8.subarray(0,12)];let p=12,vp8x=-1;
+      while(p+8<=u8.length){const tag=asc(p,4),sz=dv.getUint32(p+4,true);let end=p+8+sz+(sz&1);if(end>u8.length)end=u8.length;
+        if(tag==='C2PA'){removed.push('C2PA')}else if(tag==='XMP '){removed.push('XMP')}else{if(tag==='VP8X')vp8x=parts.length;parts.push(u8.subarray(p,end))}p=end}
+      if(!removed.length)return{bytes:u8,removed};
+      if(vp8x>=0&&removed.includes('XMP')){const c=new Uint8Array(parts[vp8x]);c[8]&=~0x04;parts[vp8x]=c}
+      const out=concat(parts);new DataView(out.buffer).setUint32(4,out.length-8,true);return{bytes:out,removed};
+    }
+    return{bytes:u8,removed};
+  }
+  async function crc32File(file){let c=0xffffffff;const CH=8<<20;for(let o=0;o<file.size;o+=CH){const b=new Uint8Array(await file.slice(o,o+CH).arrayBuffer());for(let i=0;i<b.length;i++)c=crcTable[(c^b[i])&255]^(c>>>8);}return (c^0xffffffff)>>>0;}
+  function readErr(e){return (e&&e.name==='NotReadableError')?'파일을 읽을 수 없습니다. 선택한 뒤 파일이 이동·수정·삭제됐거나 클라우드(OneDrive, iCloud 등) 동기화 파일일 수 있습니다. 파일을 내 컴퓨터의 일반 폴더로 복사한 뒤 다시 선택해 주세요.':e.message;}
+  async function makeStoredZip(files){
+    const parts=[],centrals=[];let offset=0;const dt=dosDate();
+    for(const file of files){
+      const name=enc.encode(file.name||'file');if(name.length>65535)throw new Error('파일 이름이 너무 깁니다.');
+      if(file.size>0xffffffff)throw new Error('4GB 초과 파일은 지원하지 않습니다.');
+      const crc=await crc32File(file),size=file.size,local=new Uint8Array(30+name.length),lv=new DataView(local.buffer);
+      put32(lv,0,0x04034b50);put16(lv,4,20);put16(lv,6,0x0800);put16(lv,8,0);put16(lv,10,dt.time);put16(lv,12,dt.date);put32(lv,14,crc);put32(lv,18,size);put32(lv,22,size);put16(lv,26,name.length);put16(lv,28,0);local.set(name,30);parts.push(local,file);
+      const central=new Uint8Array(46+name.length),cv=new DataView(central.buffer);
+      put32(cv,0,0x02014b50);put16(cv,4,20);put16(cv,6,20);put16(cv,8,0x0800);put16(cv,10,0);put16(cv,12,dt.time);put16(cv,14,dt.date);put32(cv,16,crc);put32(cv,20,size);put32(cv,24,size);put16(cv,28,name.length);put16(cv,30,0);put16(cv,32,0);put16(cv,34,0);put16(cv,36,0);put32(cv,38,0);put32(cv,42,offset);central.set(name,46);centrals.push(central);offset+=local.length+size;
+      if(offset>0xffffffff)throw new Error('전체 크기가 4GB를 넘어 지원하지 않습니다.');
+    }
+    const cdSize=centrals.reduce((n,a)=>n+a.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);put32(ev,0,0x06054b50);put16(ev,4,0);put16(ev,6,0);put16(ev,8,files.length);put16(ev,10,files.length);put32(ev,12,cdSize);put32(ev,16,offset);put16(ev,20,0);
+    return new Blob([...parts,...centrals,end],{type:'application/zip'});
+  }
+  function saveBlob(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+  function niceSize(n){if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';return (n/1048576).toFixed(2)+' MB';}
+  function status(el,msg,kind=''){el.textContent=msg;el.className='status'+(kind?' '+kind:'');}
+  function refresh(){ $('createBtn').disabled=!(selectedImage&&payloadFiles.length); }
+  imageInput.addEventListener('change',()=>{selectedImage=imageInput.files[0]||null;$('imageInfo').textContent=selectedImage?`${selectedImage.name} · ${niceSize(selectedImage.size)} · ${selectedImage.type||'형식 확인 필요'}`:'선택된 사진 없음';if(previewUrl)URL.revokeObjectURL(previewUrl);if(selectedImage){previewUrl=URL.createObjectURL(selectedImage);$('preview').src=previewUrl;$('preview').classList.remove('hidden')}else $('preview').classList.add('hidden');refresh();});
+  const keyOf=f=>f.name+'|'+f.size+'|'+f.lastModified;
+  function renderPayload(){const list=$('payloadList');list.replaceChildren();payloadFiles.forEach((f,i)=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('em'),x=document.createElement('button');a.textContent=f.name;b.textContent=niceSize(f.size);x.type='button';x.textContent='빼기';x.className='secondary';x.style.cssText='height:32px;margin:0;padding:0 12px;font-size:13px';x.addEventListener('click',()=>{payloadFiles.splice(i,1);renderPayload();});li.append(a,b,x);list.append(li)});refresh();}
+  payloadInput.addEventListener('change',()=>{const have=new Set(payloadFiles.map(keyOf));for(const f of Array.from(payloadInput.files||[])){if(!have.has(keyOf(f))){payloadFiles.push(f);have.add(keyOf(f))}}payloadInput.value='';renderPayload();});
+  $('createBtn').addEventListener('click',async()=>{try{$('createBtn').disabled=true;status($('makeStatus'),'ZIP 데이터 생성 중…');const zip=await makeStoredZip(payloadFiles);const base=selectedImage.name.replace(/\.[^.]+$/,'')||'photo';const ext=(selectedImage.name.match(/\.(png|jpe?g|webp)$/i)||[])[1]||'png';let cover=selectedImage,note='';if(selectedImage.size<=64*1048576){const res=stripProvenance(new Uint8Array(await selectedImage.arrayBuffer()));if(res.removed.length){cover=new Blob([res.bytes],{type:selectedImage.type});note='\n출처 기록 제거: '+[...new Set(res.removed)].join(', ')}}const photoBlob=new Blob([cover,zip],{type:selectedImage.type||'application/octet-stream'});const zipBlob=new Blob([cover,zip],{type:'application/zip'});if(photoBlob.size===0)throw new Error('빈 파일입니다.');saveBlob(photoBlob,base+'.'+ext);lastZip={blob:zipBlob,name:base+'.zip'};$('zipBtn').classList.remove('hidden');status($('makeStatus'),`완료\n사진 파일: ${base}.${ext}\n숨긴 파일 ${payloadFiles.length}개 · ZIP 데이터 ${niceSize(zip.size)}${note}\n\n이미지가 정상 표시되는지 확인하세요. 추출은 이 사진 파일을 그대로 넣으면 됩니다. ZIP 사본이 필요하면 아래 버튼으로 따로 저장하세요. WEBP는 앱에 따라 뒤쪽 데이터가 붙은 파일의 표시를 거부할 수 있습니다.`,'good');}catch(e){status($('makeStatus'),'오류: '+readErr(e),'bad');}finally{refresh();}});
+  $('zipBtn').addEventListener('click',()=>{if(lastZip)saveBlob(lastZip.blob,lastZip.name)});
+  $('resetMake').addEventListener('click',()=>{lastZip=null;$('zipBtn').classList.add('hidden');selectedImage=null;payloadFiles=[];imageInput.value='';payloadInput.value='';$('imageInfo').textContent='선택된 사진 없음';renderPayload();$('preview').classList.add('hidden');if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;status($('makeStatus'),'사진과 숨길 파일을 선택하세요.');refresh();});
+  $('makeTab').addEventListener('click',()=>{ $('makeTab').classList.add('active');$('extractTab').classList.remove('active');$('makePanel').classList.remove('hidden');$('extractPanel').classList.add('hidden');});
+  $('extractTab').addEventListener('click',()=>{ $('extractTab').classList.add('active');$('makeTab').classList.remove('active');$('extractPanel').classList.remove('hidden');$('makePanel').classList.add('hidden');});
+  combinedInput.addEventListener('change',()=>{combinedFile=combinedInput.files[0]||null;$('combinedInfo').textContent=combinedFile?`${combinedFile.name} · ${niceSize(combinedFile.size)}`:'선택된 파일 없음';$('extractBtn').disabled=!combinedFile;$('extractedList').replaceChildren();status($('extractStatus'),combinedFile?'파일을 선택했습니다. 추출을 눌러주세요.':'결합 파일을 선택하세요.');});
+  async function findEocd(file){const len=Math.min(file.size,22+65535),base=file.size-len,bytes=new Uint8Array(await file.slice(base).arrayBuffer()),v=new DataView(bytes.buffer);for(let p=bytes.length-22;p>=0;p--){if(v.getUint32(p,true)===0x06054b50){const comment=v.getUint16(p+20,true);if(p+22+comment===bytes.length)return{abs:base+p,v,p};}}throw new Error('ZIP 끝부분(EOCD)을 찾지 못했습니다. 숨겨진 ZIP이 없거나 지원하지 않는 형식입니다.');}
+  async function inflateRaw(blob){if(typeof DecompressionStream==='undefined')throw new Error('이 브라우저는 압축 해제 기능을 지원하지 않습니다. 최신 Chrome 또는 Edge를 사용하세요.');return new Blob([await new Response(blob.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()]);}
+  const rd=async(file,s,e)=>new Uint8Array(await file.slice(s,e).arrayBuffer());
+  $('extractBtn').addEventListener('click',async()=>{try{$('extractBtn').disabled=true;$('extractedList').replaceChildren();status($('extractStatus'),'ZIP 구조 확인 중…');const eo=await findEocd(combinedFile),ev=eo.v,ep=eo.p;const count=ev.getUint16(ep+10,true),cdSize=ev.getUint32(ep+12,true),cdOffset=ev.getUint32(ep+16,true),cdStart=eo.abs-cdSize,prefix=cdStart-cdOffset;if(prefix<0)throw new Error('ZIP 위치 정보가 올바르지 않습니다.');const cd=await rd(combinedFile,cdStart,eo.abs),v=new DataView(cd.buffer);let p=0;const outputs=[];
+      for(let i=0;i<count;i++){if(p+46>cd.length||v.getUint32(p,true)!==0x02014b50)throw new Error('ZIP 중앙 디렉터리가 손상되었습니다.');const method=v.getUint16(p+10,true),compSize=v.getUint32(p+20,true),uncompSize=v.getUint32(p+24,true),nameLen=v.getUint16(p+28,true),extraLen=v.getUint16(p+30,true),commentLen=v.getUint16(p+32,true),localOffset=v.getUint32(p+42,true);const name=dec.decode(cd.slice(p+46,p+46+nameLen));p+=46+nameLen+extraLen+commentLen;const lp=prefix+localOffset,lh=await rd(combinedFile,lp,lp+30),lv=new DataView(lh.buffer);if(lv.getUint32(0,true)!==0x04034b50)throw new Error('파일 헤더를 찾지 못했습니다: '+name);const dataStart=lp+30+lv.getUint16(26,true)+lv.getUint16(28,true),compressed=combinedFile.slice(dataStart,dataStart+compSize);let data;if(method===0)data=compressed;else if(method===8)data=await inflateRaw(compressed);else throw new Error(`지원하지 않는 ZIP 압축 방식(${method}): ${name}`);if(data.size!==uncompSize)throw new Error('파일 크기 검증 실패: '+name);outputs.push({name,data});}
+      if(!outputs.length)throw new Error('ZIP 안에 파일이 없습니다.');outputs.forEach(item=>{const li=document.createElement('li'),s=document.createElement('span'),em=document.createElement('em'),btn=document.createElement('button');s.textContent=item.name;em.textContent=niceSize(item.data.size);btn.textContent='저장';btn.className='secondary';btn.style.cssText='height:32px;margin:0;padding:0 12px;font-size:13px';btn.addEventListener('click',()=>saveBlob(item.data,item.name.split('/').pop()||'extracted_file'));li.append(s,em,btn);$('extractedList').append(li)});status($('extractStatus'),`추출 준비 완료: 파일 ${outputs.length}개를 찾았습니다. 각 파일의 저장 버튼을 누르세요.`,'good');
+    }catch(e){status($('extractStatus'),'추출 실패: '+readErr(e),'bad');}finally{$('extractBtn').disabled=!combinedFile;}});
+})();
+</script>
+</body></html>
