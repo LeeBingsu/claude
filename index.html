@@ -118,7 +118,7 @@ button.secondary{background:var(--raised);color:var(--t1);border:1px solid var(-
 
 <section class="card">
 <h2>작동 방식과 주의사항</h2>
-<p class="muted">이미지의 RGB 픽셀 최하위 비트(LSB)에 데이터가 들어갑니다. 작은 위치 안내 정보는 정해진 시작 영역에서 읽고, 실제 옵션 설명과 복원 정보는 그 안내값을 이용해 무작위 위치에서 읽습니다. 따라서 추출 도구는 고급 은닉 여부를 자동으로 알아냅니다.</p>
+<p class="muted">이미지의 RGB 픽셀 최하위 비트(LSB)에 데이터가 들어갑니다. 작은 위치 안내 정보는 정해진 시작 영역에서 읽고, 실제 옵션 설명과 복원 정보는 그 안내값을 이용해 무작위 위치에서 읽습니다. 따라서 추출 도구는 고급 은닉 여부를 자동으로 알아냅니다. 단, 암호화를 켜면 이 안내값과 식별 문자열을 남기지 않고 비밀번호로 위치를 정하므로, 식별 문자열이 없는 PNG는 비밀번호를 넣어 추출합니다.</p>
 <p class="muted">고급 은닉은 위치를 섞는 기능이지 암호화가 아닙니다. 데이터 존재 자체를 완벽하게 감추거나 전문 분석을 막는 보안 기능은 아닙니다. 기밀 파일에는 AES 암호화를 함께 사용하세요.</p>
 <p class="muted warn">출력은 PNG입니다. JPG/WEBP를 넣어도 PNG로 변환됩니다. 투명 이미지는 흰색 배경에 합성됩니다. 편집·리사이즈·재압축·SNS 업로드는 숨긴 데이터를 손상시킬 수 있습니다. 출력 PNG를 원본 그대로 보관하세요.</p>
 <p class="small">오프라인 처리 · 외부 업로드 없음 · AES-GCM은 Web Crypto API 사용 · 비밀번호 분실 시 복구 불가</p>
@@ -162,6 +162,8 @@ async function encryptPayload(payload,password,salt,iv){const key=await deriveKe
 async function decryptPayload(payload,password,salt,iv,iterations){const km=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv,tagLength:128},key,payload))}
 function makeHeader(flags,payloadLen,dataSeed,salt,iv,iterations){const b=new Uint8Array(HDR_BYTES),v=new DataView(b.buffer);b.set(HDR_MAGIC,0);b[8]=flags;v.setUint32(12,payloadLen);b.set(dataSeed,16);b.set(salt,32);b.set(iv,48);v.setUint32(60,iterations);return b}
 function parseHeader(b){if(!eq(b.slice(0,8),HDR_MAGIC))throw Error('은닉 설정 정보를 찾을 수 없습니다.');const v=new DataView(b.buffer,b.byteOffset,b.byteLength),flags=b[8];if(flags&~3)throw Error('지원하지 않는 설정 버전입니다.');const len=v.getUint32(12),iterations=v.getUint32(60);if(!len)throw Error('저장된 데이터 크기가 올바르지 않습니다.');if((flags&2)&&(iterations<100000||iterations>1000000))throw Error('암호화 설정 값이 올바르지 않습니다.');return{advanced:!!(flags&1),encrypted:!!(flags&2),len,seed:b.slice(16,32),salt:b.slice(32,48),iv:b.slice(48,60),iterations}}
+async function deriveLocKeys(pw){const km=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);const k=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode('PHID-LOC-KEY-v3'),iterations:ITERATIONS,hash:'SHA-256'},km,(16+HDR_BYTES)*8));return{seed:k.slice(0,16),mask:k.slice(16)}}
+function xorBytes(a,b){const o=new Uint8Array(a.length);for(let i=0;i<a.length;i++)o[i]=a[i]^b[i];return o}
 function encodeLocator(headerSeed){const b=new Uint8Array(LOC_BYTES);b.set(LOC_MAGIC);b.set(headerSeed,8);return b}
 function decodeLocator(data){const b=readBytes(data,seqSlots(0),LOC_BYTES);if(!eq(b.slice(0,8),LOC_MAGIC))throw Error('이 도구로 만든 은닉 PNG가 아니거나 데이터가 손상되었습니다.');return b.slice(8,24)}
 function paintImage(img){const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);return{x,c,data:x.getImageData(0,0,c.width,c.height)}}
@@ -186,23 +188,26 @@ $('hide').onclick=async()=>{
   let payload=await makePayload(secretFiles);
   const advanced=$('advanced').checked, encrypted=$('encrypt').checked;
   if(encrypted&&!HAS_SUBTLE)throw Error(NO_SUBTLE_MSG);
-  let salt=new Uint8Array(16),iv=new Uint8Array(12),iterations=0;
-  if(encrypted){const pw=$('hidePassword').value;if(pw.length<8)throw Error('비밀번호는 8자 이상으로 설정하세요.');if(pw!==$('hidePassword2').value)throw Error('비밀번호 확인이 일치하지 않습니다.');salt=rand(16);iv=rand(12);iterations=ITERATIONS;$('hideStatus').textContent='AES-256-GCM 암호화 중...';payload=await encryptPayload(payload,pw,salt,iv);}
+  let salt=new Uint8Array(16),iv=new Uint8Array(12),iterations=0,locPw=null;
+  if(encrypted){const pw=$('hidePassword').value;if(pw.length<8)throw Error('비밀번호는 8자 이상으로 설정하세요.');if(pw!==$('hidePassword2').value)throw Error('비밀번호 확인이 일치하지 않습니다.');locPw=pw;salt=rand(16);iv=rand(12);iterations=ITERATIONS;$('hideStatus').textContent='AES-256-GCM 암호화 중...';payload=await encryptPayload(payload,pw,salt,iv);}
   const seed=rand(16),headerSeed=rand(16),flags=(advanced?1:0)|(encrypted?2:0);
   const header=makeHeader(flags,payload.length,seed,salt,iv,iterations);
   const {x,c,data}=paintImage(coverImg),d=data.data,total=c.width*c.height*3;
   if(total<=RESERVED)throw Error('이미지 해상도가 너무 작습니다.');
   const payloadBits=payload.length*8,available=total-RESERVED;
   if(payloadBits>available)throw Error('사진 용량이 부족합니다. 더 큰 해상도의 사진을 사용하세요.');
-  const headerMap=makePermuter(HEADER_REGION,headerSeed);
-  writeBytes(d,seqSlots(0),encodeLocator(headerSeed));
-  writeBytes(d,i=>LOC_BYTES*8+headerMap(i),header);
+  if(encrypted){const lk=await deriveLocKeys(locPw),hm=makePermuter(HEADER_REGION,lk.seed);
+   writeBytes(d,seqSlots(0),rand(LOC_BYTES));
+   writeBytes(d,i=>LOC_BYTES*8+hm(i),xorBytes(header,lk.mask));
+  }else{const headerMap=makePermuter(HEADER_REGION,headerSeed);
+   writeBytes(d,seqSlots(0),encodeLocator(headerSeed));
+   writeBytes(d,i=>LOC_BYTES*8+headerMap(i),header);}
   const dataMap=advanced?makePermuter(available,seed):null;
   writeBytes(d,advanced?i=>RESERVED+dataMap(i):seqSlots(RESERVED),payload);
   x.putImageData(data,0,0);
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)throw Error('PNG 저장용 데이터를 만들지 못했습니다.');
   const outName=(($('cover').files[0]||{}).name||'photo').replace(/\.[^.]+$/,'')+'.png';download(blob,outName);
-  $('hideStatus').textContent=`완료! ${secretFiles.length}개 파일을 숨겼습니다.\n설정: 고급 은닉 ${advanced?'ON':'OFF'} · AES-256-GCM ${encrypted?'ON':'OFF'}\n데이터 크기: ${(payload.length/1024).toFixed(1)} KB\n출력: ${outName}\n추출 시 옵션은 자동 인식됩니다.`;
+  $('hideStatus').textContent=`완료! ${secretFiles.length}개 파일을 숨겼습니다.\n설정: 고급 은닉 ${advanced?'ON':'OFF'} · AES-256-GCM ${encrypted?'ON':'OFF'}\n데이터 크기: ${(payload.length/1024).toFixed(1)} KB\n출력: ${outName}\n${encrypted?'식별 문자열 없이 저장했습니다. 추출할 때 비밀번호를 입력하세요.':'추출 시 옵션은 자동 인식됩니다.'}`;
  }catch(err){$('hideStatus').textContent='오류: '+(err.message||String(err))}
  finally{updateCapacity()}
 };
@@ -210,6 +215,7 @@ let detectedHeader=null;
 $('stego').addEventListener('change',async()=>{
  detectedHeader=null;$('extract').disabled=true;$('extractPasswordWrap').classList.add('hidden');$('detected').textContent='내부 설정 확인 중...';
  try{const f=$('stego').files[0];if(!f)throw Error('PNG를 선택하세요.');const img=await loadImage(f),{c,data}=paintImage(img),d=data.data,total=c.width*c.height*3;if(total<=RESERVED)throw Error('이미지 해상도가 너무 작습니다.');
+ if(!eq(readBytes(d,seqSlots(0),8),LOC_MAGIC)){detectedHeader={needPw:true,img};$('extract').disabled=false;$('extractPasswordWrap').classList.remove('hidden');$('detected').innerHTML='식별 문자열이 없습니다<br><span class="small">비밀번호로 보호된 파일이면 비밀번호를 입력하고 추출하세요.</span>';return}
  const headerSeed=decodeLocator(d),headerMap=makePermuter(HEADER_REGION,headerSeed),hb=readBytes(d,i=>LOC_BYTES*8+headerMap(i),HDR_BYTES);
  const h=parseHeader(hb);if(h.len*8>total-RESERVED)throw Error('저장된 데이터 크기가 이미지 범위를 벗어납니다.');
  if(h.advanced)makePermuter(total-RESERVED,h.seed);
@@ -224,7 +230,10 @@ $('extract').onclick=async()=>{
  const btn=$('extract');btn.disabled=true;
  try{
   if(!detectedHeader)throw Error('먼저 은닉 PNG를 선택하세요.');
-  const {h,img}=detectedHeader,{c,data}=paintImage(img),d=data.data,total=c.width*c.height*3;
+  const {img}=detectedHeader;let h=detectedHeader.h;const {c,data}=paintImage(img),d=data.data,total=c.width*c.height*3;
+  if(detectedHeader.needPw){if(!HAS_SUBTLE)throw Error(NO_SUBTLE_MSG);const pw0=$('extractPassword').value;if(!pw0)throw Error('암호화 비밀번호를 입력하세요.');
+   $('extractStatus').textContent='비밀번호로 헤더 확인 중...';const lk=await deriveLocKeys(pw0),hm=makePermuter(HEADER_REGION,lk.seed);
+   try{h=parseHeader(xorBytes(readBytes(d,i=>LOC_BYTES*8+hm(i),HDR_BYTES),lk.mask));if(!h.encrypted||h.len*8>total-RESERVED)throw 0;if(h.advanced)makePermuter(total-RESERVED,h.seed)}catch{throw Error('비밀번호가 틀렸거나 이 도구로 만든 파일이 아닙니다.')}}
   const dataMap=h.advanced?makePermuter(total-RESERVED,h.seed):null;
   let payload=readBytes(d,h.advanced?i=>RESERVED+dataMap(i):seqSlots(RESERVED),h.len);
   if(h.encrypted){if(!HAS_SUBTLE)throw Error(NO_SUBTLE_MSG);const pw=$('extractPassword').value;if(!pw)throw Error('암호화 비밀번호를 입력하세요.');try{payload=await decryptPayload(payload,pw,h.salt,h.iv,h.iterations)}catch{throw Error('비밀번호가 틀렸거나 데이터가 손상되었습니다.')}}
