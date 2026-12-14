@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>사진 속 파일 은닉 도구 2.0</title>
+<title>사진 속 파일 은닉 도구</title>
 <style>
 :root{color-scheme:dark;--bg:#0b0d14;--card:#11141c;--raised:#1a1e28;--line:rgba(238,240,245,.08);--line2:rgba(238,240,245,.16);--t1:#eef0f5;--t2:#a3a9b8;--t3:#8a92a6;--accent:#6fcfb8;--warn:#e0b878;--ease:cubic-bezier(.22,1,.36,1)}
 *{box-sizing:border-box}
@@ -34,13 +34,60 @@ button:disabled{opacity:.4;cursor:not-allowed}
 p.small{margin:16px 0 0}
 .card p.muted{margin:0 0 12px}
 #capacity,#detected{margin:0 0 16px;font-variant-numeric:tabular-nums}
+
+.modes{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.tabs{display:flex;gap:8px;margin:0 0 8px}
+.mode,.tab{height:36px;margin:0;padding:0 16px;background:var(--card);color:var(--t2);border:1px solid var(--line);box-shadow:none;border-radius:8px}
+.mode.active,.tab.active{background:var(--raised);color:var(--t1);border-color:var(--line2)}
+button.secondary{background:var(--raised);color:var(--t1);border:1px solid var(--line);box-shadow:none}
+.filelist{margin:12px 0 0;padding:0;list-style:none}
+.filelist li{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;margin-top:8px;font-size:13px;line-height:20px}
+.filelist span{overflow-wrap:anywhere}.filelist em{font-style:normal;color:var(--t3);white-space:nowrap;font-variant-numeric:tabular-nums;margin-left:auto}
+.notice{font-size:13px;line-height:20px;color:var(--t2);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin-top:16px}
+.notice.warn{color:var(--warn)}
+.status.bad{color:#f08a8f}
+.preview{max-width:100%;max-height:224px;display:block;margin:0 0 16px;border-radius:8px;background:var(--bg)}
+.actions{display:flex;flex-wrap:wrap;gap:8px}.actions button{margin-right:0}
 @media(max-width:600px){.wrap{margin:16px auto;padding:0 16px 32px}.card{padding:20px}h1{font-size:24px;line-height:32px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head>
 <body><main class="wrap">
-<h1>사진 속 파일 은닉 도구 2.0</h1>
+<h1>사진 속 파일 은닉 도구</h1>
 <p class="muted" style="margin:0">고급 은닉과 AES-256-GCM 암호화를 각각 켜고 끌 수 있습니다. 저장 옵션은 이미지 안에 기록되며, 추출 도구가 자동으로 읽습니다. 모든 처리는 브라우저 안에서 수행됩니다.</p>
 
+<div class="modes" role="tablist"><button class="mode" id="mode1Btn" type="button">1.0 간편 (ZIP 붙이기)</button><button class="mode active" id="mode2Btn" type="button">2.0 픽셀 은닉</button></div>
+<div id="mode1" class="hidden">
+<section class="card">
+<div class="tabs" role="tablist"><button class="tab active" id="v1_makeTab" type="button">파일 숨기기</button><button class="tab" id="v1_extractTab" type="button">숨긴 파일 꺼내기</button></div>
+<div id="v1_makePanel">
+<p class="muted" style="margin:0 0 12px">사진 뒤에 ZIP 데이터를 그대로 이어 붙입니다. 용량 제한이 없고 사진은 정상으로 열립니다. 암호화는 하지 않습니다.</p>
+<label class="muted" for="v1_imageInput">사진 (PNG / JPG / WEBP)</label>
+<input class="drop" id="v1_imageInput" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp">
+<div id="v1_imageInfo" class="muted" style="margin:0 0 16px">선택된 사진 없음</div>
+<img id="v1_preview" class="preview hidden" alt="선택한 사진 미리보기">
+<label class="muted" for="v1_payloadInput">숨길 파일 (여러 개 선택 가능)</label>
+<input class="drop" id="v1_payloadInput" type="file" multiple>
+<ul id="v1_payloadList" class="filelist"></ul>
+<div class="notice warn">이 방식은 암호화가 아닙니다. 사진을 ZIP으로 열면 숨긴 파일이 보입니다. 민감한 자료는 비밀번호를 건 ZIP으로 먼저 압축해서 넣으세요.</div>
+<div class="actions"><button id="v1_createBtn" type="button" disabled>사진에 파일 숨기기</button><button class="secondary" id="v1_resetMake" type="button">초기화</button></div>
+<div id="v1_makeStatus" class="status" aria-live="polite">사진과 숨길 파일을 선택하세요.</div>
+</div>
+<div id="v1_extractPanel" class="hidden">
+<label class="muted" for="v1_combinedInput">숨긴 파일이 들어 있는 사진 또는 ZIP 사본</label>
+<input class="drop" id="v1_combinedInput" type="file" accept="image/*,.zip,.jpg,.jpeg,.png,.webp">
+<div id="v1_combinedInfo" class="muted" style="margin:0">선택된 파일 없음</div>
+<div class="actions"><button id="v1_extractBtn" type="button" disabled>숨긴 파일 추출하기</button></div>
+<div id="v1_extractStatus" class="status" aria-live="polite">결합 파일을 선택하세요.</div>
+<ul id="v1_extractedList" class="filelist"></ul>
+<div class="notice">이 도구에서 만든 비압축 ZIP을 지원합니다. 다른 프로그램에서 만든 ZIP은 압축 방식에 따라 열리지 않을 수 있습니다.</div>
+</div>
+</section>
+<section class="card">
+<h2>작동 방식</h2>
+<p class="muted">사진과 파일을 고르고 숨기기를 누르면 사진 파일과 ZIP 사본이 내려받아집니다. 사진 파일은 이미지 뷰어로 열고, 숨긴 파일은 ZIP 사본을 압축 해제하거나 이 화면의 추출 기능으로 꺼냅니다. 확장자만 바꾸는 것으로는 부족하고 파일 안에 실제 ZIP 구조가 붙어 있어야 합니다. WEBP는 앱에 따라 뒤에 붙은 데이터를 거부할 수 있습니다.</p>
+</section>
+</div>
+<div id="mode2">
 <section class="card">
 <h2>1. 파일 숨기기</h2>
 <label class="muted" for="cover">기본 사진 (PNG / JPG / WEBP)</label>
@@ -75,6 +122,7 @@ p.small{margin:16px 0 0}
 <p class="muted warn">출력은 PNG입니다. JPG/WEBP를 넣어도 PNG로 변환됩니다. 투명 이미지는 흰색 배경에 합성됩니다. 편집·리사이즈·재압축·SNS 업로드는 숨긴 데이터를 손상시킬 수 있습니다. 출력 PNG를 원본 그대로 보관하세요.</p>
 <p class="small">오프라인 처리 · 외부 업로드 없음 · AES-GCM은 Web Crypto API 사용 · 비밀번호 분실 시 복구 불가</p>
 </section>
+</div>
 </main>
 <script>
 'use strict';
@@ -174,4 +222,49 @@ $('extract').onclick=async()=>{
  finally{btn.disabled=!detectedHeader}
 };
 function download(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
-</script></body></html>
+</script><script>
+(()=>{const g=id=>document.getElementById(id),pick=n=>{g('mode1').classList.toggle('hidden',n!==1);g('mode2').classList.toggle('hidden',n!==2);g('mode1Btn').classList.toggle('active',n===1);g('mode2Btn').classList.toggle('active',n===2)};g('mode1Btn').onclick=()=>pick(1);g('mode2Btn').onclick=()=>pick(2)})();
+</script>
+<script>
+(()=>{
+  const $=id=>document.getElementById('v1_'+id);
+  const imageInput=$('imageInput'), payloadInput=$('payloadInput'), combinedInput=$('combinedInput');
+  let selectedImage=null, payloadFiles=[], combinedFile=null, previewUrl=null;
+  const enc=new TextEncoder(), dec=new TextDecoder();
+  const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}return t;})();
+  function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0;}
+  function put16(v,o,n){v.setUint16(o,n,true)} function put32(v,o,n){v.setUint32(o,n>>>0,true)}
+  function dosDate(d=new Date()){let year=Math.max(1980,d.getFullYear());return {time:(d.getHours()<<11)|(d.getMinutes()<<5)|(Math.floor(d.getSeconds()/2)),date:((year-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate()};}
+  async function makeStoredZip(files){
+    const locals=[],centrals=[];let offset=0;const dt=dosDate();
+    for(const file of files){
+      const name=enc.encode(file.name||'file');if(name.length>65535)throw new Error('파일 이름이 너무 깁니다.');
+      const data=new Uint8Array(await file.arrayBuffer());if(data.length>0xffffffff)throw new Error('4GB 초과 파일은 지원하지 않습니다.');
+      const crc=crc32(data), local=new Uint8Array(30+name.length+data.length), lv=new DataView(local.buffer);
+      put32(lv,0,0x04034b50);put16(lv,4,20);put16(lv,6,0x0800);put16(lv,8,0);put16(lv,10,dt.time);put16(lv,12,dt.date);put32(lv,14,crc);put32(lv,18,data.length);put32(lv,22,data.length);put16(lv,26,name.length);put16(lv,28,0);local.set(name,30);local.set(data,30+name.length);locals.push(local);
+      const central=new Uint8Array(46+name.length),cv=new DataView(central.buffer);
+      put32(cv,0,0x02014b50);put16(cv,4,20);put16(cv,6,20);put16(cv,8,0x0800);put16(cv,10,0);put16(cv,12,dt.time);put16(cv,14,dt.date);put32(cv,16,crc);put32(cv,20,data.length);put32(cv,24,data.length);put16(cv,28,name.length);put16(cv,30,0);put16(cv,32,0);put16(cv,34,0);put16(cv,36,0);put32(cv,38,0);put32(cv,42,offset);central.set(name,46);centrals.push(central);offset+=local.length;
+    }
+    const cdSize=centrals.reduce((n,a)=>n+a.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);put32(ev,0,0x06054b50);put16(ev,4,0);put16(ev,6,0);put16(ev,8,files.length);put16(ev,10,files.length);put32(ev,12,cdSize);put32(ev,16,offset);put16(ev,20,0);
+    return new Blob([...locals,...centrals,end],{type:'application/zip'});
+  }
+  function saveBlob(blob,name){const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);}
+  function niceSize(n){if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';return (n/1048576).toFixed(2)+' MB';}
+  function status(el,msg,kind=''){el.textContent=msg;el.className='status'+(kind?' '+kind:'');}
+  function refresh(){ $('createBtn').disabled=!(selectedImage&&payloadFiles.length); }
+  imageInput.addEventListener('change',()=>{selectedImage=imageInput.files[0]||null;$('imageInfo').textContent=selectedImage?`${selectedImage.name} · ${niceSize(selectedImage.size)} · ${selectedImage.type||'형식 확인 필요'}`:'선택된 사진 없음';if(previewUrl)URL.revokeObjectURL(previewUrl);if(selectedImage){previewUrl=URL.createObjectURL(selectedImage);$('preview').src=previewUrl;$('preview').classList.remove('hidden')}else $('preview').classList.add('hidden');refresh();});
+  payloadInput.addEventListener('change',()=>{payloadFiles=Array.from(payloadInput.files||[]);$('payloadList').replaceChildren();payloadFiles.forEach(f=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('em');a.textContent=f.name;b.textContent=niceSize(f.size);li.append(a,b);$('payloadList').append(li)});refresh();});
+  $('createBtn').addEventListener('click',async()=>{try{$('createBtn').disabled=true;status($('makeStatus'),'ZIP 데이터 생성 중…');const zip=await makeStoredZip(payloadFiles);const imageBytes=new Uint8Array(await selectedImage.arrayBuffer()),zipBytes=new Uint8Array(await zip.arrayBuffer());const combined=new Uint8Array(imageBytes.length+zipBytes.length);combined.set(imageBytes);combined.set(zipBytes,imageBytes.length);const base=selectedImage.name.replace(/\.[^.]+$/,'')||'photo';const ext=(selectedImage.name.match(/\.(png|jpe?g|webp)$/i)||[])[1]||'png';const photoBlob=new Blob([combined],{type:selectedImage.type||'application/octet-stream'});const zipBlob=new Blob([combined],{type:'application/zip'});saveBlob(photoBlob,base+'_hidden.'+ext);saveBlob(zipBlob,base+'_hidden.zip');status($('makeStatus'),`완료!\n사진 파일: ${base}_hidden.${ext}\nZIP 사본: ${base}_hidden.zip\n숨긴 파일 ${payloadFiles.length}개 · ZIP 데이터 ${niceSize(zip.size)}\n\n이미지가 정상 표시되는지 확인하고, 추출할 때는 ZIP 사본을 사용하세요. WEBP는 앱에 따라 뒤쪽 데이터가 붙은 파일의 표시를 거부할 수 있습니다.`,'good');}catch(e){status($('makeStatus'),'오류: '+e.message,'bad');}finally{refresh();}});
+  $('resetMake').addEventListener('click',()=>{selectedImage=null;payloadFiles=[];imageInput.value='';payloadInput.value='';$('imageInfo').textContent='선택된 사진 없음';$('payloadList').replaceChildren();$('preview').classList.add('hidden');if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;status($('makeStatus'),'사진과 숨길 파일을 선택하세요.');refresh();});
+  $('makeTab').addEventListener('click',()=>{ $('makeTab').classList.add('active');$('extractTab').classList.remove('active');$('makePanel').classList.remove('hidden');$('extractPanel').classList.add('hidden');});
+  $('extractTab').addEventListener('click',()=>{ $('extractTab').classList.add('active');$('makeTab').classList.remove('active');$('extractPanel').classList.remove('hidden');$('makePanel').classList.add('hidden');});
+  combinedInput.addEventListener('change',()=>{combinedFile=combinedInput.files[0]||null;$('combinedInfo').textContent=combinedFile?`${combinedFile.name} · ${niceSize(combinedFile.size)}`:'선택된 파일 없음';$('extractBtn').disabled=!combinedFile;$('extractedList').replaceChildren();status($('extractStatus'),combinedFile?'파일을 선택했습니다. 추출을 눌러주세요.':'결합 파일을 선택하세요.');});
+  function findEocd(bytes){const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);const start=Math.max(0,bytes.length-22-65535);for(let p=bytes.length-22;p>=start;p--){if(v.getUint32(p,true)===0x06054b50){const comment=v.getUint16(p+20,true);if(p+22+comment===bytes.length)return p;}}throw new Error('ZIP 끝부분(EOCD)을 찾지 못했습니다. 숨겨진 ZIP이 없거나 지원하지 않는 형식입니다.');}
+  async function inflateRaw(data){if(typeof DecompressionStream==='undefined')throw new Error('이 브라우저는 압축 해제 기능을 지원하지 않습니다. 최신 Chrome 또는 Edge를 사용하세요.');const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return new Uint8Array(await new Response(stream).arrayBuffer());}
+  $('extractBtn').addEventListener('click',async()=>{try{$('extractBtn').disabled=true;$('extractedList').replaceChildren();status($('extractStatus'),'ZIP 구조 확인 중…');const bytes=new Uint8Array(await combinedFile.arrayBuffer()),v=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),eocd=findEocd(bytes);const count=v.getUint16(eocd+10,true),cdSize=v.getUint32(eocd+12,true),cdOffset=v.getUint32(eocd+16,true),cdStart=eocd-cdSize,prefix=cdStart-cdOffset;if(prefix<0)throw new Error('ZIP 위치 정보가 올바르지 않습니다.');let p=cdStart;const outputs=[];
+      for(let i=0;i<count;i++){if(v.getUint32(p,true)!==0x02014b50)throw new Error('ZIP 중앙 디렉터리가 손상되었습니다.');const method=v.getUint16(p+10,true),compSize=v.getUint32(p+20,true),uncompSize=v.getUint32(p+24,true),nameLen=v.getUint16(p+28,true),extraLen=v.getUint16(p+30,true),commentLen=v.getUint16(p+32,true),localOffset=v.getUint32(p+42,true);const name=dec.decode(bytes.slice(p+46,p+46+nameLen));p+=46+nameLen+extraLen+commentLen;const lp=prefix+localOffset;if(v.getUint32(lp,true)!==0x04034b50)throw new Error('파일 헤더를 찾지 못했습니다: '+name);const ln=v.getUint16(lp+26,true),le=v.getUint16(lp+28,true),dataStart=lp+30+ln+le,compressed=bytes.slice(dataStart,dataStart+compSize);let data;if(method===0)data=compressed;else if(method===8)data=await inflateRaw(compressed);else throw new Error(`지원하지 않는 ZIP 압축 방식(${method}): ${name}`);if(data.length!==uncompSize)throw new Error('파일 크기 검증 실패: '+name);outputs.push({name,data});}
+      if(!outputs.length)throw new Error('ZIP 안에 파일이 없습니다.');outputs.forEach(item=>{const li=document.createElement('li'),s=document.createElement('span'),em=document.createElement('em'),btn=document.createElement('button');s.textContent=item.name;em.textContent=niceSize(item.data.length);btn.textContent='저장';btn.className='secondary';btn.style.cssText='height:32px;margin:0;padding:0 12px;font-size:13px';btn.addEventListener('click',()=>saveBlob(new Blob([item.data]),item.name.split('/').pop()||'extracted_file'));li.append(s,em,btn);$('extractedList').append(li)});status($('extractStatus'),`추출 준비 완료: 파일 ${outputs.length}개를 찾았습니다. 각 파일의 저장 버튼을 누르세요.`,'good');
+    }catch(e){status($('extractStatus'),'추출 실패: '+e.message,'bad');}finally{$('extractBtn').disabled=!combinedFile;}});
+})();
+</script>
+</body></html>
