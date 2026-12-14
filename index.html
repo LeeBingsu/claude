@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>사진 속 파일 은닉 도구 2.0</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d14;--card:#11141c;--raised:#1a1e28;--line:rgba(238,240,245,.08);--line2:rgba(238,240,245,.16);--t1:#eef0f5;--t2:#a3a9b8;--t3:#8a92a6;--accent:#6fcfb8;--warn:#e0b878;--ease:cubic-bezier(.22,1,.36,1)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t1);font:15px/22px system-ui,-apple-system,"Segoe UI","Noto Sans KR",sans-serif}
+.wrap{max-width:800px;margin:32px auto;padding:0 24px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;margin:16px 0}
+h1{font-size:28px;line-height:36px;font-weight:500;margin:0 0 12px}
+h2{font-size:18px;line-height:24px;font-weight:500;margin:0 0 16px}
+.muted{display:block;color:var(--t2);font-size:14px;line-height:20px}
+label.muted{margin:12px 0 8px}
+.option .muted{display:block}
+.drop{display:block;width:100%;border:1px dashed var(--line2);border-radius:12px;padding:16px;margin:0 0 16px;background:var(--bg);color:var(--t2);font:inherit;font-size:14px;transition:border-color .16s var(--ease)}
+.drop:hover{border-color:var(--t3)}
+.drop::file-selector-button{background:var(--raised);color:var(--t1);border:1px solid var(--line);border-radius:8px;padding:6px 12px;margin-right:12px;font:inherit;cursor:pointer}
+input[type=password]{display:block;width:100%;height:44px;padding:0 12px;background:var(--bg);border:1px solid var(--line2);border-radius:8px;color:var(--t1);margin:0 0 12px;font:inherit}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button{height:44px;background:var(--t1);color:#0b0d14;border:0;border-radius:8px;padding:0 20px;font:inherit;font-weight:500;margin:16px 8px 0 0;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.4);transition:opacity .16s var(--ease),transform .16s var(--ease)}
+button:active:not(:disabled){transform:scale(.98)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.status{white-space:pre-wrap;color:var(--accent);margin-top:16px;line-height:22px;font-size:14px}
+.status:empty{display:none}
+.option{display:flex;gap:12px;align-items:flex-start;padding:16px;background:var(--bg);border:1px solid var(--line);border-radius:12px;margin:12px 0;cursor:pointer}
+.option input{width:16px;height:16px;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.option b{display:block;font-weight:500;margin-bottom:4px}
+.hidden{display:none}
+.tag{display:inline-block;border:1px solid var(--line2);color:var(--t2);padding:2px 8px;border-radius:4px;font:12px/16px ui-monospace,SFMono-Regular,Menlo,monospace;margin:8px 8px 0 0}
+.warn{color:var(--warn)}
+.small{font-size:12px;line-height:16px;color:var(--t3)}
+p.small{margin:16px 0 0}
+.card p.muted{margin:0 0 12px}
+#capacity,#detected{margin:0 0 16px;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.wrap{margin:16px auto;padding:0 16px 32px}.card{padding:20px}h1{font-size:24px;line-height:32px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body><main class="wrap">
+<h1>사진 속 파일 은닉 도구 2.0</h1>
+<p class="muted" style="margin:0">고급 은닉과 AES-256-GCM 암호화를 각각 켜고 끌 수 있습니다. 저장 옵션은 이미지 안에 기록되며, 추출 도구가 자동으로 읽습니다. 모든 처리는 브라우저 안에서 수행됩니다.</p>
+
+<section class="card">
+<h2>1. 파일 숨기기</h2>
+<label class="muted" for="cover">기본 사진 (PNG / JPG / WEBP)</label>
+<input class="drop" id="cover" type="file" accept="image/png,image/jpeg,image/webp">
+<label class="muted" for="secret">숨길 파일 (여러 개 선택 가능)</label>
+<input class="drop" id="secret" type="file" multiple>
+<div id="capacity" class="muted">사진을 선택하면 저장 가능한 대략적인 용량이 표시됩니다.</div>
+
+<label class="option"><input type="checkbox" id="advanced">
+<span><b>고급 은닉 — 픽셀 위치 무작위 분산</b><span class="muted">파일 비트를 순차적으로 저장하지 않고, 이미지 전체에 걸쳐 의사난수 순서로 분산합니다. 위치 복원용 시드도 내부 설정에 저장됩니다.</span></span></label>
+<label class="option"><input type="checkbox" id="encrypt">
+<span><b>AES-256-GCM 암호화</b><span class="muted">숨길 파일 묶음 전체를 비밀번호 기반으로 암호화합니다. 비밀번호가 없으면 복원할 수 없습니다.</span></span></label>
+<div id="hidePasswordWrap" class="hidden">
+<label class="muted" for="hidePassword">암호화 비밀번호</label><input id="hidePassword" type="password" autocomplete="new-password" placeholder="강력한 비밀번호 입력">
+<label class="muted" for="hidePassword2">비밀번호 확인</label><input id="hidePassword2" type="password" autocomplete="new-password" placeholder="비밀번호 다시 입력">
+</div>
+<button id="hide" disabled>파일 숨기고 PNG 저장</button><div id="hideStatus" class="status"></div>
+</section>
+
+<section class="card">
+<h2>2. 숨긴 파일 추출</h2>
+<label class="muted" for="stego">은닉된 PNG 이미지 선택</label><input class="drop" id="stego" type="file" accept="image/png">
+<div id="detected" class="muted">이미지를 선택하면 내부 설정을 자동으로 판별합니다.</div>
+<div id="extractPasswordWrap" class="hidden"><label class="muted" for="extractPassword">암호화 비밀번호</label><input id="extractPassword" type="password" autocomplete="current-password" placeholder="저장할 때 사용한 비밀번호"></div>
+<button id="extract" disabled>설정 자동 인식 후 추출</button><div id="extractStatus" class="status"></div>
+</section>
+
+<section class="card">
+<h2>작동 방식과 주의사항</h2>
+<p class="muted">이미지의 RGB 픽셀 최하위 비트(LSB)에 데이터가 들어갑니다. 작은 위치 안내 정보는 정해진 시작 영역에서 읽고, 실제 옵션 설명과 복원 정보는 그 안내값을 이용해 무작위 위치에서 읽습니다. 따라서 추출 도구는 고급 은닉 여부를 자동으로 알아냅니다.</p>
+<p class="muted">고급 은닉은 위치를 섞는 기능이지 암호화가 아닙니다. 데이터 존재 자체를 완벽하게 감추거나 전문 분석을 막는 보안 기능은 아닙니다. 기밀 파일에는 AES 암호화를 함께 사용하세요.</p>
+<p class="muted warn">출력은 PNG입니다. JPG/WEBP를 넣어도 PNG로 변환됩니다. 투명 이미지는 흰색 배경에 합성됩니다. 편집·리사이즈·재압축·SNS 업로드는 숨긴 데이터를 손상시킬 수 있습니다. 출력 PNG를 원본 그대로 보관하세요.</p>
+<p class="small">오프라인 처리 · 외부 업로드 없음 · AES-GCM은 Web Crypto API 사용 · 비밀번호 분실 시 복구 불가</p>
+</section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), enc=new TextEncoder(), dec=new TextDecoder();
+const LOC_MAGIC=enc.encode('PHIDLOC2'), HDR_MAGIC=enc.encode('PHIDHDR2');
+const LOC_BYTES=24, HDR_BYTES=64, RESERVED=4096, HEADER_REGION=RESERVED-LOC_BYTES*8, ITERATIONS=310000;
+let coverImg=null;
+
+function rand(n){const a=new Uint8Array(n);crypto.getRandomValues(a);return a}
+function eq(a,b){if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true}
+function loadImage(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{URL.revokeObjectURL(u);res(im)};im.onerror=()=>{URL.revokeObjectURL(u);rej(Error('이미지를 읽을 수 없습니다.'))};im.src=u})}
+function randomKeys(seed){const dv=new DataView(seed.buffer,seed.byteOffset,seed.byteLength);return [dv.getUint32(0),dv.getUint32(4),dv.getUint32(8),dv.getUint32(12)]}
+function makePermuter(n,seed){
+ if(!Number.isSafeInteger(n)||n<1||n>4294967295)throw Error('이미지 데이터 용량이 지원 범위를 벗어났습니다.');
+ let bits=Math.max(2,Math.ceil(Math.log2(n)));if(bits%2)bits++;if(bits>32)throw Error('이미지가 너무 큽니다.');
+ const half=bits/2,mask=half===16?65535:(2**half-1),keys=randomKeys(seed);
+ function p32(x){let L=Math.floor(x/2**half)&mask,R=x&mask;for(let r=0;r<4;r++){let z=(R^keys[r])>>>0;z=Math.imul(z^(z>>>16),0x45d9f3b);z=Math.imul(z^(z>>>16),0x45d9f3b);z^=z>>>16;const F=z&mask;const t=L;L=R;R=(t^F)&mask;}return (L*2**half+R)>>>0}
+ return i=>{let x=i>>>0;do{x=p32(x)}while(x>=n);return x}
+}
+function putBit(data,slot,bit){const p=(Math.floor(slot/3))*4+(slot%3);data[p]=(data[p]&254)|bit}
+function readBit(data,slot){const p=(Math.floor(slot/3))*4+(slot%3);return data[p]&1}
+function writeBytes(data,slots,bytes){let k=0;for(const b of bytes)for(let j=7;j>=0;j--)putBit(data,slots(k++),(b>>>j)&1)}
+function readBytes(data,slots,len){const out=new Uint8Array(len);let k=0;for(let i=0;i<len;i++){let b=0;for(let j=0;j<8;j++)b=(b<<1)|readBit(data,slots(k++));out[i]=b}return out}
+function seqSlots(start){return i=>start+i}
+function makePayload(files){return Promise.all([...files].map(async f=>({name:f.name,bytes:new Uint8Array(await f.arrayBuffer())}))).then(items=>{
+ if(items.length>65535)throw Error('파일이 너무 많습니다.');
+ let size=2;for(const x of items){x.nameBytes=enc.encode(x.name);if(x.nameBytes.length>65535||x.bytes.length>4294967295)throw Error('파일명 또는 파일 크기가 너무 큽니다.');size+=6+x.nameBytes.length+x.bytes.length}
+ if(size>4294967295)throw Error('전체 파일 묶음이 너무 큽니다.');
+ const b=new Uint8Array(size),v=new DataView(b.buffer);let o=0;v.setUint16(o,items.length);o+=2;
+ for(const x of items){v.setUint16(o,x.nameBytes.length);o+=2;v.setUint32(o,x.bytes.length);o+=4;b.set(x.nameBytes,o);o+=x.nameBytes.length;b.set(x.bytes,o);o+=x.bytes.length}return b
+})}
+async function deriveKey(password,salt,usage){const km=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:ITERATIONS,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,[usage])}
+async function encryptPayload(payload,password,salt,iv){const key=await deriveKey(password,salt,'encrypt');return new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,tagLength:128},key,payload))}
+async function decryptPayload(payload,password,salt,iv,iterations){const km=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv,tagLength:128},key,payload))}
+function makeHeader(flags,payloadLen,dataSeed,salt,iv,iterations){const b=new Uint8Array(HDR_BYTES),v=new DataView(b.buffer);b.set(HDR_MAGIC,0);b[8]=flags;v.setUint32(12,payloadLen);b.set(dataSeed,16);b.set(salt,32);b.set(iv,48);v.setUint32(60,iterations);return b}
+function parseHeader(b){if(!eq(b.slice(0,8),HDR_MAGIC))throw Error('은닉 설정 정보를 찾을 수 없습니다.');const v=new DataView(b.buffer,b.byteOffset,b.byteLength),flags=b[8];if(flags&~3)throw Error('지원하지 않는 설정 버전입니다.');const len=v.getUint32(12),iterations=v.getUint32(60);if(!len)throw Error('저장된 데이터 크기가 올바르지 않습니다.');if((flags&2)&&(iterations<100000||iterations>1000000))throw Error('암호화 설정 값이 올바르지 않습니다.');return{advanced:!!(flags&1),encrypted:!!(flags&2),len,seed:b.slice(16,32),salt:b.slice(32,48),iv:b.slice(48,60),iterations}}
+function encodeLocator(headerSeed){const b=new Uint8Array(LOC_BYTES);b.set(LOC_MAGIC);b.set(headerSeed,8);return b}
+function decodeLocator(data){const b=readBytes(data,seqSlots(0),LOC_BYTES);if(!eq(b.slice(0,8),LOC_MAGIC))throw Error('이 도구로 만든 은닉 PNG가 아니거나 데이터가 손상되었습니다.');return b.slice(8,24)}
+function paintImage(img){const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);return{x,c,data:x.getImageData(0,0,c.width,c.height)}}
+function updateCapacity(){if(!coverImg)return;const {c}=paintImage(coverImg);const cap=Math.max(0,Math.floor((c.width*c.height*3-RESERVED)/8)-16);$('capacity').textContent=`이미지 ${c.width}×${c.height} · 최대 저장량 약 ${(cap/1048576).toFixed(2)} MiB (실제는 헤더와 암호화 태그만큼 감소)`;$('hide').disabled=!$('secret').files.length}
+$('cover').addEventListener('change',async e=>{try{coverImg=await loadImage(e.target.files[0]);updateCapacity()}catch(err){$('capacity').textContent=err.message}});
+$('secret').addEventListener('change',()=>$('hide').disabled=!(coverImg&&$('secret').files.length));
+$('encrypt').addEventListener('change',()=>$('hidePasswordWrap').classList.toggle('hidden',!$('encrypt').checked));
+$('hide').onclick=async()=>{
+ const btn=$('hide');btn.disabled=true;
+ try{
+  if(!coverImg||!$('secret').files.length)throw Error('사진과 숨길 파일을 선택하세요.');
+  if(!crypto.subtle)throw Error('이 브라우저에서 안전한 암호화 API를 사용할 수 없습니다. 최신 Chrome에서 로컬 HTML을 열어주세요.');
+  $('hideStatus').textContent='파일 묶음 생성 중...';
+  let payload=await makePayload($('secret').files);
+  const advanced=$('advanced').checked, encrypted=$('encrypt').checked;
+  let salt=new Uint8Array(16),iv=new Uint8Array(12),iterations=0;
+  if(encrypted){const pw=$('hidePassword').value;if(pw.length<8)throw Error('비밀번호는 8자 이상으로 설정하세요.');if(pw!==$('hidePassword2').value)throw Error('비밀번호 확인이 일치하지 않습니다.');salt=rand(16);iv=rand(12);iterations=ITERATIONS;$('hideStatus').textContent='AES-256-GCM 암호화 중...';payload=await encryptPayload(payload,pw,salt,iv);}
+  const seed=rand(16),headerSeed=rand(16),flags=(advanced?1:0)|(encrypted?2:0);
+  const header=makeHeader(flags,payload.length,seed,salt,iv,iterations);
+  const {x,c,data}=paintImage(coverImg),d=data.data,total=c.width*c.height*3;
+  if(total<=RESERVED)throw Error('이미지 해상도가 너무 작습니다.');
+  const payloadBits=payload.length*8,available=total-RESERVED;
+  if(payloadBits>available)throw Error('사진 용량이 부족합니다. 더 큰 해상도의 사진을 사용하세요.');
+  const headerMap=makePermuter(HEADER_REGION,headerSeed);
+  writeBytes(d,seqSlots(0),encodeLocator(headerSeed));
+  writeBytes(d,i=>LOC_BYTES*8+headerMap(i),header);
+  const dataMap=advanced?makePermuter(available,seed):null;
+  writeBytes(d,advanced?i=>RESERVED+dataMap(i):seqSlots(RESERVED),payload);
+  x.putImageData(data,0,0);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)throw Error('PNG 저장용 데이터를 만들지 못했습니다.');
+  download(blob,'stego_image.png');
+  $('hideStatus').textContent=`완료! ${$('secret').files.length}개 파일을 숨겼습니다.\n설정: 고급 은닉 ${advanced?'ON':'OFF'} · AES-256-GCM ${encrypted?'ON':'OFF'}\n데이터 크기: ${(payload.length/1024).toFixed(1)} KB\n출력: stego_image.png\n추출 시 옵션은 자동 인식됩니다.`;
+ }catch(err){$('hideStatus').textContent='오류: '+(err.message||String(err))}
+ finally{btn.disabled=!(coverImg&&$('secret').files.length)}
+};
+let detectedHeader=null;
+$('stego').addEventListener('change',async()=>{
+ detectedHeader=null;$('extract').disabled=true;$('extractPasswordWrap').classList.add('hidden');$('detected').textContent='내부 설정 확인 중...';
+ try{const f=$('stego').files[0];if(!f)throw Error('PNG를 선택하세요.');const img=await loadImage(f),{c,data}=paintImage(img),d=data.data,total=c.width*c.height*3;if(total<=RESERVED)throw Error('이미지 해상도가 너무 작습니다.');
+ const headerSeed=decodeLocator(d),headerMap=makePermuter(HEADER_REGION,headerSeed),hb=readBytes(d,i=>LOC_BYTES*8+headerMap(i),HDR_BYTES);
+ const h=parseHeader(hb);if(h.len*8>total-RESERVED)throw Error('저장된 데이터 크기가 이미지 범위를 벗어납니다.');
+ if(h.advanced)makePermuter(total-RESERVED,h.seed);
+ detectedHeader={h,img};$('extract').disabled=false;
+ const labels=[`고급 은닉 ${h.advanced?'ON':'OFF'}`,`AES-256-GCM ${h.encrypted?'ON':'OFF'}`];
+ $('detected').innerHTML='자동 인식 완료<br>'+labels.map(s=>`<span class="tag">${s}</span>`).join('')+`<br><span class="small">저장 데이터 ${(h.len/1024).toFixed(1)} KB · 버전 2</span>`;
+ if(h.encrypted)$('extractPasswordWrap').classList.remove('hidden');
+ }catch(err){$('detected').textContent='인식 실패: '+(err.message||String(err))}
+});
+function unpackPayload(b){if(b.length<2)throw Error('파일 묶음이 손상되었습니다.');const v=new DataView(b.buffer,b.byteOffset,b.byteLength);let o=0;const count=v.getUint16(o);o+=2;if(count>2000)throw Error('파일 개수가 올바르지 않습니다.');const out=[];for(let i=0;i<count;i++){if(o+6>b.length)throw Error('파일 목록이 손상되었습니다.');const nl=v.getUint16(o);o+=2;const sz=v.getUint32(o);o+=4;if(o+nl+sz>b.length)throw Error('파일 데이터가 손상되었습니다.');const name=dec.decode(b.slice(o,o+nl));o+=nl;const content=b.slice(o,o+sz);o+=sz;out.push({name,content})}if(o!==b.length)throw Error('파일 묶음에 예상하지 못한 데이터가 있습니다.');return out}
+$('extract').onclick=async()=>{
+ const btn=$('extract');btn.disabled=true;
+ try{
+  if(!detectedHeader)throw Error('먼저 은닉 PNG를 선택하세요.');
+  const {h,img}=detectedHeader,{c,data}=paintImage(img),d=data.data,total=c.width*c.height*3;
+  const dataMap=h.advanced?makePermuter(total-RESERVED,h.seed):null;
+  let payload=readBytes(d,h.advanced?i=>RESERVED+dataMap(i):seqSlots(RESERVED),h.len);
+  if(h.encrypted){const pw=$('extractPassword').value;if(!pw)throw Error('암호화 비밀번호를 입력하세요.');try{payload=await decryptPayload(payload,pw,h.salt,h.iv,h.iterations)}catch{throw Error('비밀번호가 틀렸거나 데이터가 손상되었습니다.')}}
+  const files=unpackPayload(payload);for(const f of files)download(new Blob([f.content]),f.name);
+  $('extractStatus').textContent=`추출 완료: ${files.length}개 파일\n`+files.map(f=>f.name).join('\n');
+ }catch(err){$('extractStatus').textContent='오류: '+(err.message||String(err))}
+ finally{btn.disabled=!detectedHeader}
+};
+function download(blob,name){const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+</script></body></html>
