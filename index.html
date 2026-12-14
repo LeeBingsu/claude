@@ -92,8 +92,9 @@ button.secondary{background:var(--raised);color:var(--t1);border:1px solid var(-
 <h2>1. 파일 숨기기</h2>
 <label class="muted" for="cover">기본 사진 (PNG / JPG / WEBP)</label>
 <input class="drop" id="cover" type="file" accept="image/png,image/jpeg,image/webp">
-<label class="muted" for="secret">숨길 파일 (여러 개 선택 가능)</label>
+<label class="muted" for="secret">숨길 파일 (여러 번 추가할 수 있고, 목록에서 개별로 뺄 수 있음)</label>
 <input class="drop" id="secret" type="file" multiple>
+<ul id="secretList" class="filelist"></ul>
 <div id="capacity" class="muted">사진을 선택하면 저장 가능한 대략적인 용량이 표시됩니다.</div>
 
 <label class="option"><input type="checkbox" id="advanced">
@@ -162,17 +163,25 @@ function parseHeader(b){if(!eq(b.slice(0,8),HDR_MAGIC))throw Error('은닉 설�
 function encodeLocator(headerSeed){const b=new Uint8Array(LOC_BYTES);b.set(LOC_MAGIC);b.set(headerSeed,8);return b}
 function decodeLocator(data){const b=readBytes(data,seqSlots(0),LOC_BYTES);if(!eq(b.slice(0,8),LOC_MAGIC))throw Error('이 도구로 만든 은닉 PNG가 아니거나 데이터가 손상되었습니다.');return b.slice(8,24)}
 function paintImage(img){const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);return{x,c,data:x.getImageData(0,0,c.width,c.height)}}
-function updateCapacity(){if(!coverImg)return;const {c}=paintImage(coverImg);const cap=Math.max(0,Math.floor((c.width*c.height*3-RESERVED)/8)-16);$('capacity').textContent=`이미지 ${c.width}×${c.height} · 최대 저장량 약 ${(cap/1048576).toFixed(2)} MiB (실제는 헤더와 암호화 태그만큼 감소)`;$('hide').disabled=!$('secret').files.length}
-$('cover').addEventListener('change',async e=>{try{coverImg=await loadImage(e.target.files[0]);updateCapacity()}catch(err){$('capacity').textContent=err.message}});
-$('secret').addEventListener('change',()=>$('hide').disabled=!(coverImg&&$('secret').files.length));
-$('encrypt').addEventListener('change',()=>$('hidePasswordWrap').classList.toggle('hidden',!$('encrypt').checked));
+let secretFiles=[],capBytes=0;
+const keyOf=f=>f.name+'|'+f.size+'|'+f.lastModified;
+const mib=n=>n<1024?n+' B':n>=1048576?(n/1048576).toFixed(2)+' MiB':(n/1024).toFixed(1)+' KiB';
+function estimateSize(){let n=2;for(const f of secretFiles)n+=6+enc.encode(f.name).length+f.size;if($('encrypt').checked)n+=16;return n}
+function updateCapacity(){const el=$('capacity');if(!coverImg){el.textContent='사진을 선택하면 저장 가능한 대략적인 용량이 표시됩니다.';$('hide').disabled=true;return}
+ const used=estimateSize(),pct=capBytes?used/capBytes*100:0,over=used>capBytes;
+ el.textContent=`이미지 ${coverImg.naturalWidth}×${coverImg.naturalHeight} · 사용 ${mib(used)} / 최대 ${mib(capBytes)} (${pct.toFixed(1)}%)`+(over?'\n용량을 초과했습니다. 파일을 빼거나 더 큰 사진을 사용하세요.':'');
+ el.style.color=over?'#f08a8f':'';el.style.whiteSpace='pre-wrap';$('hide').disabled=!(secretFiles.length&&!over)}
+function renderSecret(){const list=$('secretList');list.replaceChildren();secretFiles.forEach((f,i)=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('em'),x=document.createElement('button');a.textContent=f.name;b.textContent=mib(f.size);x.type='button';x.textContent='빼기';x.className='secondary';x.style.cssText='height:32px;margin:0;padding:0 12px;font-size:13px';x.addEventListener('click',()=>{secretFiles.splice(i,1);renderSecret()});li.append(a,b,x);list.append(li)});updateCapacity()}
+$('cover').addEventListener('change',async e=>{try{coverImg=await loadImage(e.target.files[0]);const {c}=paintImage(coverImg);capBytes=Math.max(0,Math.floor((c.width*c.height*3-RESERVED)/8));updateCapacity()}catch(err){coverImg=null;$('capacity').textContent=err.message}});
+$('secret').addEventListener('change',()=>{const have=new Set(secretFiles.map(keyOf));for(const f of Array.from($('secret').files)){if(!have.has(keyOf(f))){secretFiles.push(f);have.add(keyOf(f))}}$('secret').value='';renderSecret()});
+$('encrypt').addEventListener('change',()=>{$('hidePasswordWrap').classList.toggle('hidden',!$('encrypt').checked);updateCapacity()});
 $('hide').onclick=async()=>{
  const btn=$('hide');btn.disabled=true;
  try{
-  if(!coverImg||!$('secret').files.length)throw Error('사진과 숨길 파일을 선택하세요.');
+  if(!coverImg||!secretFiles.length)throw Error('사진과 숨길 파일을 선택하세요.');
   if(!crypto.subtle)throw Error('이 브라우저에서 안전한 암호화 API를 사용할 수 없습니다. 최신 Chrome에서 로컬 HTML을 열어주세요.');
   $('hideStatus').textContent='파일 묶음 생성 중...';
-  let payload=await makePayload($('secret').files);
+  let payload=await makePayload(secretFiles);
   const advanced=$('advanced').checked, encrypted=$('encrypt').checked;
   let salt=new Uint8Array(16),iv=new Uint8Array(12),iterations=0;
   if(encrypted){const pw=$('hidePassword').value;if(pw.length<8)throw Error('비밀번호는 8자 이상으로 설정하세요.');if(pw!==$('hidePassword2').value)throw Error('비밀번호 확인이 일치하지 않습니다.');salt=rand(16);iv=rand(12);iterations=ITERATIONS;$('hideStatus').textContent='AES-256-GCM 암호화 중...';payload=await encryptPayload(payload,pw,salt,iv);}
@@ -190,9 +199,9 @@ $('hide').onclick=async()=>{
   x.putImageData(data,0,0);
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)throw Error('PNG 저장용 데이터를 만들지 못했습니다.');
   download(blob,'stego_image.png');
-  $('hideStatus').textContent=`완료! ${$('secret').files.length}개 파일을 숨겼습니다.\n설정: 고급 은닉 ${advanced?'ON':'OFF'} · AES-256-GCM ${encrypted?'ON':'OFF'}\n데이터 크기: ${(payload.length/1024).toFixed(1)} KB\n출력: stego_image.png\n추출 시 옵션은 자동 인식됩니다.`;
+  $('hideStatus').textContent=`완료! ${secretFiles.length}개 파일을 숨겼습니다.\n설정: 고급 은닉 ${advanced?'ON':'OFF'} · AES-256-GCM ${encrypted?'ON':'OFF'}\n데이터 크기: ${(payload.length/1024).toFixed(1)} KB\n출력: stego_image.png\n추출 시 옵션은 자동 인식됩니다.`;
  }catch(err){$('hideStatus').textContent='오류: '+(err.message||String(err))}
- finally{btn.disabled=!(coverImg&&$('secret').files.length)}
+ finally{updateCapacity()}
 };
 let detectedHeader=null;
 $('stego').addEventListener('change',async()=>{
