@@ -131,6 +131,8 @@ const $=id=>document.getElementById(id), enc=new TextEncoder(), dec=new TextDeco
 const LOC_MAGIC=enc.encode('PHIDLOC2'), HDR_MAGIC=enc.encode('PHIDHDR2');
 const LOC_BYTES=24, HDR_BYTES=64, RESERVED=4096, HEADER_REGION=RESERVED-LOC_BYTES*8, ITERATIONS=310000;
 let coverImg=null;
+const HAS_SUBTLE=!!(window.crypto&&crypto.subtle),NO_SUBTLE_MSG='AES 암호화는 보안 연결(https://)에서만 쓸 수 있습니다. 주소가 http://로 열려 있으면 암호화를 끄고 사용하거나, https 주소나 로컬 파일로 여세요.';
+
 
 function rand(n){const a=new Uint8Array(n);crypto.getRandomValues(a);return a}
 function eq(a,b){if(a.length!==b.length)return false;for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;return true}
@@ -174,15 +176,16 @@ function updateCapacity(){const el=$('capacity');if(!coverImg){el.textContent='�
 function renderSecret(){const list=$('secretList');list.replaceChildren();secretFiles.forEach((f,i)=>{const li=document.createElement('li'),a=document.createElement('span'),b=document.createElement('em'),x=document.createElement('button');a.textContent=f.name;b.textContent=mib(f.size);x.type='button';x.textContent='빼기';x.className='secondary';x.style.cssText='height:32px;margin:0;padding:0 12px;font-size:13px';x.addEventListener('click',()=>{secretFiles.splice(i,1);renderSecret()});li.append(a,b,x);list.append(li)});updateCapacity()}
 $('cover').addEventListener('change',async e=>{try{coverImg=await loadImage(e.target.files[0]);const {c}=paintImage(coverImg);capBytes=Math.max(0,Math.floor((c.width*c.height*3-RESERVED)/8));updateCapacity()}catch(err){coverImg=null;$('capacity').textContent=err.message}});
 $('secret').addEventListener('change',()=>{const have=new Set(secretFiles.map(keyOf));for(const f of Array.from($('secret').files)){if(!have.has(keyOf(f))){secretFiles.push(f);have.add(keyOf(f))}}$('secret').value='';renderSecret()});
+if(!HAS_SUBTLE){$('encrypt').disabled=true;$('encrypt').closest('label').querySelector('.muted').textContent='이 주소(http)에서는 사용할 수 없습니다. https 주소나 로컬 파일로 열면 켤 수 있습니다.'}
 $('encrypt').addEventListener('change',()=>{$('hidePasswordWrap').classList.toggle('hidden',!$('encrypt').checked);updateCapacity()});
 $('hide').onclick=async()=>{
  const btn=$('hide');btn.disabled=true;
  try{
   if(!coverImg||!secretFiles.length)throw Error('사진과 숨길 파일을 선택하세요.');
-  if(!crypto.subtle)throw Error('이 브라우저에서 안전한 암호화 API를 사용할 수 없습니다. 최신 Chrome에서 로컬 HTML을 열어주세요.');
   $('hideStatus').textContent='파일 묶음 생성 중...';
   let payload=await makePayload(secretFiles);
   const advanced=$('advanced').checked, encrypted=$('encrypt').checked;
+  if(encrypted&&!HAS_SUBTLE)throw Error(NO_SUBTLE_MSG);
   let salt=new Uint8Array(16),iv=new Uint8Array(12),iterations=0;
   if(encrypted){const pw=$('hidePassword').value;if(pw.length<8)throw Error('비밀번호는 8자 이상으로 설정하세요.');if(pw!==$('hidePassword2').value)throw Error('비밀번호 확인이 일치하지 않습니다.');salt=rand(16);iv=rand(12);iterations=ITERATIONS;$('hideStatus').textContent='AES-256-GCM 암호화 중...';payload=await encryptPayload(payload,pw,salt,iv);}
   const seed=rand(16),headerSeed=rand(16),flags=(advanced?1:0)|(encrypted?2:0);
@@ -224,7 +227,7 @@ $('extract').onclick=async()=>{
   const {h,img}=detectedHeader,{c,data}=paintImage(img),d=data.data,total=c.width*c.height*3;
   const dataMap=h.advanced?makePermuter(total-RESERVED,h.seed):null;
   let payload=readBytes(d,h.advanced?i=>RESERVED+dataMap(i):seqSlots(RESERVED),h.len);
-  if(h.encrypted){const pw=$('extractPassword').value;if(!pw)throw Error('암호화 비밀번호를 입력하세요.');try{payload=await decryptPayload(payload,pw,h.salt,h.iv,h.iterations)}catch{throw Error('비밀번호가 틀렸거나 데이터가 손상되었습니다.')}}
+  if(h.encrypted){if(!HAS_SUBTLE)throw Error(NO_SUBTLE_MSG);const pw=$('extractPassword').value;if(!pw)throw Error('암호화 비밀번호를 입력하세요.');try{payload=await decryptPayload(payload,pw,h.salt,h.iv,h.iterations)}catch{throw Error('비밀번호가 틀렸거나 데이터가 손상되었습니다.')}}
   const files=unpackPayload(payload);for(const f of files)download(new Blob([f.content]),f.name);
   $('extractStatus').textContent=`추출 완료: ${files.length}개 파일\n`+files.map(f=>f.name).join('\n');
  }catch(err){$('extractStatus').textContent='오류: '+(err.message||String(err))}
