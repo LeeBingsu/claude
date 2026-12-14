@@ -201,8 +201,8 @@ $('hide').onclick=async()=>{
   writeBytes(d,advanced?i=>RESERVED+dataMap(i):seqSlots(RESERVED),payload);
   x.putImageData(data,0,0);
   const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)throw Error('PNG 저장용 데이터를 만들지 못했습니다.');
-  download(blob,'stego_image.png');
-  $('hideStatus').textContent=`완료! ${secretFiles.length}개 파일을 숨겼습니다.\n설정: 고급 은닉 ${advanced?'ON':'OFF'} · AES-256-GCM ${encrypted?'ON':'OFF'}\n데이터 크기: ${(payload.length/1024).toFixed(1)} KB\n출력: stego_image.png\n추출 시 옵션은 자동 인식됩니다.`;
+  const outName=(($('cover').files[0]||{}).name||'photo').replace(/\.[^.]+$/,'')+'.png';download(blob,outName);
+  $('hideStatus').textContent=`완료! ${secretFiles.length}개 파일을 숨겼습니다.\n설정: 고급 은닉 ${advanced?'ON':'OFF'} · AES-256-GCM ${encrypted?'ON':'OFF'}\n데이터 크기: ${(payload.length/1024).toFixed(1)} KB\n출력: ${outName}\n추출 시 옵션은 자동 인식됩니다.`;
  }catch(err){$('hideStatus').textContent='오류: '+(err.message||String(err))}
  finally{updateCapacity()}
 };
